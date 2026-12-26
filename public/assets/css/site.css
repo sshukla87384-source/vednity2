@@ -389,6 +389,13 @@ textarea.field { resize: vertical; min-height: 6.5rem; }
   .statement { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: 4.5rem; align-items: start; }
 }
 
+/* ---------- Where the work is done ---------- */
+.where { display: grid; gap: 3rem; align-items: center; }
+.where__copy .hindi { margin-top: 1.1rem; font-size: clamp(1.3rem, 2.6vw, 1.8rem); color: var(--yellow); }
+.where__copy p:not(.hindi) { margin-top: 1.3rem; max-width: 31rem; font-size: 1.2rem; }
+.where .memo { color: var(--ink); }
+@media (min-width: 940px) { .where { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); column-gap: 5rem; } }
+
 /* ---------- Steps: one ruled line with a marker where each step begins ---------- */
 .steps { list-style: none; display: grid; }
 .step { position: relative; padding: 1.6rem 0 1.5rem; border-top: var(--rule); }

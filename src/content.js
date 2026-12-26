@@ -49,8 +49,8 @@ const services = [
       { q: 'Can you guarantee the first position on Google?', a: 'No, and nobody honestly can. Google decides the order. What we can promise is the work, and a statement that shows whether it is moving you up.' },
       { q: 'Do I need a blog?', a: 'Only if people search for questions you can answer. A few useful pages beat fifty thin ones.' },
     ],
-    metaTitle: 'SEO services in Lucknow | Vednity',
-    metaDescription: 'SEO for Indian businesses: technical fixes, Google Business Profile, content and reviews. A monthly statement shows your rankings and the enquiries they brought.',
+    metaTitle: 'SEO services, India and worldwide | Vednity',
+    metaDescription: 'SEO for businesses in India and abroad: technical fixes, Google Business Profile, content and reviews, with a monthly statement of rankings and enquiries.',
   },
   {
     slug: 'google-ads',
@@ -92,7 +92,7 @@ const services = [
       { q: 'How much should I spend on ads?', a: 'Start with an amount you can afford to learn with for two months. After the audit we will tell you plainly if it is too small for your market, rather than take it and hope.' },
       { q: 'Who pays Google?', a: 'You do, directly from your own account. Our fee is separate and never hidden inside the ad spend.' },
     ],
-    metaTitle: 'Google Ads management in Lucknow | Vednity',
+    metaTitle: 'Google Ads management, India and worldwide | Vednity',
     metaDescription: 'Search, Maps and YouTube campaigns set up in your own account, tracked properly, and reported as spend, enquiries and cost per enquiry.',
   },
   {
@@ -139,7 +139,7 @@ const services = [
       { q: 'Facebook or Instagram: which one?', a: 'Usually both, from one campaign, and the numbers decide where the budget goes. We do not pick a favourite before the data does.' },
       { q: 'I boosted posts and got nothing. Is this different?', a: 'Yes. A boost buys views. A proper campaign is built around a result you choose, such as a lead or a WhatsApp chat, and is judged on that.' },
     ],
-    metaTitle: 'Facebook and Instagram ads in Lucknow | Vednity',
+    metaTitle: 'Facebook and Instagram ads management | Vednity',
     metaDescription: 'Meta ad campaigns with proper tracking, fresh creatives every month, and a statement that shows spend, leads, cost per lead and what worked.',
   },
   {
@@ -182,8 +182,8 @@ const services = [
       { q: 'How many posts a month?', a: 'We agree a number before the month starts and stick to it. More posts are not better when there is nothing to say.' },
       { q: 'Can you get me followers quickly?', a: 'We can, and we will not. Bought followers do not buy anything, and they make your real numbers impossible to read.' },
     ],
-    metaTitle: 'Social media marketing in Lucknow | Vednity',
-    metaDescription: 'Planned posts and reels, tidy profiles and handled messages for Indian businesses, with a monthly statement of reach, visits and enquiries.',
+    metaTitle: 'Social media marketing and management | Vednity',
+    metaDescription: 'Planned posts and reels, tidy profiles and handled messages, with a monthly statement of reach, visits and enquiries.',
   },
   {
     slug: 'video-production',
@@ -203,14 +203,15 @@ const services = [
           'YouTube ads in every length, from six-second bumpers to longer stories.',
           'Short films and brand stories.',
           'Reels and Shorts cut for the phone, with captions people can follow without sound.',
-          'Editing of footage you already have: cuts, colour, sound, titles and subtitles.',
+          'Editing of footage you already have, wherever you are: cuts, colour, sound, titles and subtitles.',
+          'Animation and motion graphics that need no shoot at all.',
         ],
       },
       {
         title: 'How a shoot goes',
         items: [
           'A one-page script and shot list that you approve before anything is booked.',
-          'A shoot at your place of business or on location, with the crew the script needs and no more.',
+          'A shoot at your place of business or on location anywhere in India, with the crew the script needs and no more.',
           'A first cut, then rounds of changes agreed before we start.',
           'Final files in every size you need: TV, YouTube, Instagram and WhatsApp.',
         ],
@@ -229,10 +230,11 @@ const services = [
     timeline: 'A simple edit takes days. A scripted ad film usually takes two to four weeks from script to final file, depending on the shoot.',
     faqs: [
       { q: 'Can you just edit footage we already shot?', a: 'Yes. Send what you have and tell us where it will run. We will tell you honestly whether the footage can carry it or something needs to be shot again.' },
+      { q: 'Where do you shoot?', a: 'Anywhere in India. Travel and location costs are written into the quote before you agree to it. Editing, animation and motion graphics need no shoot, so we do those for clients in any country.' },
       { q: 'Do you make ads for TV as well as online?', a: 'Yes. The same film is delivered in broadcast format for television and in the sizes YouTube and Instagram need.' },
     ],
-    metaTitle: 'Video production and ad films in Lucknow | Vednity',
-    metaDescription: 'Ad films, TV and YouTube ads, short films, reels and video editing from a Lucknow team. Scripts you approve and delivery dates you can hold us to.',
+    metaTitle: 'Video production, ad films and editing | Vednity',
+    metaDescription: 'Ad films, TV and YouTube ads, short films, reels and editing. We shoot anywhere in India and edit for clients worldwide, on dates you can hold us to.',
   },
   {
     slug: 'youtube-growth',
@@ -287,11 +289,11 @@ const services = [
     mention: 'websites',
     need_label: 'Website',
     name: 'Websites',
-    longName: 'Website design and development',
+    longName: 'Websites and web apps',
     promise: 'A website that loads fast and brings enquiries.',
-    purpose: 'A fast site that turns visitors into calls and messages.',
+    purpose: 'Fast websites and web apps, and changes to the one you already have.',
     reports: 'Visitors, enquiries per 100 visitors, and load time.',
-    intro: 'For businesses with no website, a slow one, or one that looks fine and brings nothing.',
+    intro: 'For businesses with no website, a slow one, or one that looks fine and brings nothing. And for teams anywhere who need a web app built or an existing site changed.',
     blocks: [
       {
         title: 'How a build goes',
@@ -301,6 +303,14 @@ const services = [
           'Built to load in under two seconds on a mobile connection. That is the target we test against.',
           'Calls, WhatsApp, short forms and maps placed where a thumb can reach them.',
           'Analytics installed so the site reports for itself from day one.',
+        ],
+      },
+      {
+        title: 'Web apps, and work on a site you already have',
+        items: [
+          'Web apps built to a written brief: booking systems, dashboards, customer portals and online stores.',
+          'Changes to an existing website: new pages, redesigns, speed fixes and bug fixes, even if someone else built it.',
+          'All of it done remotely, wherever you are. You see each change on a test link before it goes live.',
         ],
       },
       {
@@ -314,13 +324,14 @@ const services = [
     ],
     statement: ['Visitors', 'Enquiries per 100 visitors', 'Load time on mobile', 'The pages people leave from'],
     need: ['Your logo, photos and price list, in whatever state they are in', 'One person who can approve things'],
-    timeline: 'A small business website takes two to four weeks from content to launch. Online stores take longer.',
+    timeline: 'A small business website takes two to four weeks from content to launch. Online stores and web apps take longer, and get a written schedule before work starts. A small change to an existing site is usually done in days.',
     faqs: [
       { q: 'Will I be able to edit it myself?', a: 'Yes, if you want to. We set up simple editing for the parts that change, such as prices, photos and offers, and show you how.' },
       { q: 'Who owns the website?', a: 'You do: the domain, the hosting account, the design and the code.' },
+      { q: 'Can you work on a website someone else built?', a: 'Yes. Send us the address and what you want changed. We look at how it is built first, then tell you what the change involves before any work starts.' },
     ],
-    metaTitle: 'Website design and development in Lucknow | Vednity',
-    metaDescription: 'Fast, phone-first websites for Indian businesses, built around calls, WhatsApp and enquiries, with analytics from day one.',
+    metaTitle: 'Website and web app development | Vednity',
+    metaDescription: 'Fast, phone-first websites and web apps, and changes to the site you already have. Built remotely for businesses across India and abroad.',
   },
   {
     slug: 'branding',
@@ -360,7 +371,7 @@ const services = [
       { q: 'Do I get the original files?', a: 'Yes. Editable source files, plus ready-to-use versions for print and screen.' },
       { q: 'Can you redesign just my logo?', a: 'Yes, though we will ask what the logo needs to do first. Sometimes the fix is the signboard, not the symbol.' },
     ],
-    metaTitle: 'Branding and logo design in Lucknow | Vednity',
+    metaTitle: 'Branding and logo design | Vednity',
     metaDescription: 'Positioning, naming, logo and the things you actually print and post, delivered as files you own, on agreed dates.',
   },
 ];
@@ -416,15 +427,15 @@ const faqs = [
   },
   {
     q: 'How much ad budget do I need?',
-    a: 'Enough to learn from. For most local businesses that means a few hundred rupees a day to begin with. After the audit we will tell you plainly if your budget is too small for what you want.',
+    a: 'Enough to learn from. For most small businesses in India that means a few hundred rupees a day to begin with. After the audit we will tell you plainly if your budget is too small for what you want.',
   },
   {
     q: 'I do not have a website. Can you still help?',
     a: 'Yes. A complete Google Business Profile and an active Instagram page can bring enquiries on their own. If a website would pay for itself we will say so and build it. If it would not yet, we will say that too.',
   },
   {
-    q: 'Do you only work with businesses in Lucknow?',
-    a: 'No. We are based in Lucknow and work with businesses across India by phone, WhatsApp and video call. If you are in Lucknow, we are happy to meet in person.',
+    q: 'Where do you work?',
+    a: 'Wherever you are. Websites, web apps, SEO, ads and video editing are done remotely for businesses across India and abroad, by WhatsApp, phone and video call. Shoots happen on location anywhere in India. Our office is in Lucknow.',
   },
   {
     q: 'Is the audit really free?',
@@ -474,12 +485,22 @@ const exampleCheck = {
   note: 'No tracking means spending blind. Fix this first.',
 };
 
+/** Home page: the office is in one city, the work is not. */
+const whereLines = [
+  { label: 'Websites and web apps', value: 'Remote, worldwide' },
+  { label: 'SEO, ads and social media', value: 'Remote, worldwide' },
+  { label: 'Editing and animation', value: 'Remote, worldwide' },
+  { label: 'Shoots', value: 'On location, across India' },
+  { label: 'Calls and updates', value: 'WhatsApp, phone, video' },
+  { label: 'Office', value: 'Lucknow, India' },
+];
+
 /** Services index: start from what the owner says, not from our menu. */
 const problems = [
   { said: 'The phone does not ring.', start: 'Start with Google Ads', href: '/services/google-ads', why: 'People are already searching for what you sell. Ads put you in front of them this week, and every call is counted.' },
   { said: 'Competitors show up above me on Google.', start: 'Start with SEO', href: '/services/seo', why: 'Your listing and your pages need work. It is slower than ads, and it keeps paying after the work is done.' },
   { said: 'People visit my website but nobody enquires.', start: 'Start with the website', href: '/services/websites', why: 'More visitors will not fix a page that loses them. Fix the page first, then pay for traffic.' },
-  { said: 'Nobody here has heard of us.', start: 'Start with Meta Ads and video', href: '/services/meta-ads', why: 'When people are not searching yet, they have to see you first. Short videos shown to the right people nearby do that.' },
+  { said: 'Nobody has heard of us.', start: 'Start with Meta Ads and video', href: '/services/meta-ads', why: 'When people are not searching yet, they have to see you first. Short videos shown to the right people do that.' },
   { said: 'I post every day and nothing happens.', start: 'Start with a social media plan', href: '/services/social-media', why: 'Posting is not a plan. We work out what your customers want to see, and count the enquiries it brings.' },
   { said: 'I spend on ads and cannot tell what comes back.', start: 'Start with the free audit', href: '/check#audit', why: 'Tracking comes before everything else. Until calls, forms and WhatsApp clicks are counted, every decision is a guess.' },
 ];
@@ -493,6 +514,7 @@ const needs = [
   'Video production',
   'YouTube growth',
   'Website',
+  'Web app',
   'Branding',
   'Full audit',
 ];
@@ -506,7 +528,7 @@ const hindi = {
   check: 'अपनी वेबसाइट जाँचिए',
   about: 'हिसाब रखने वाली एजेंसी',
   contact: 'बात कीजिए',
-  footer: 'लखनऊ से, पूरे भारत के लिए',
+  footer: 'भारत से, दुनिया भर के लिए',
 };
 
 const legal = {
@@ -522,7 +544,7 @@ const legal = {
       sections: [
         {
           title: 'Who we are',
-          body: ['Vednity is a digital marketing agency based in Lucknow, Uttar Pradesh, India. We decide how the details described here are used, and we are the people to write to about them.'],
+          body: ['Vednity is a digital marketing agency that works with clients across India and abroad. Our office is in Lucknow, Uttar Pradesh, India. We decide how the details described here are used, and we are the people to write to about them.'],
         },
         {
           title: 'What we collect, item by item',
@@ -782,5 +804,5 @@ const legal = {
 };
 
 module.exports = {
-  services, steps, wonts, founderNote, costLines, faqs, checkExplainers, auditAdds, exampleCheck, problems, needs, hindi, legal,
+  services, steps, wonts, founderNote, costLines, faqs, checkExplainers, auditAdds, exampleCheck, problems, whereLines, needs, hindi, legal,
 };

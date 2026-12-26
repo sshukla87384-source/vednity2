@@ -21,7 +21,9 @@ const site = {
   city: 'Lucknow',
   region: 'Uttar Pradesh',
   postalCode: '226001',
-  hours: 'Monday to Saturday, 9 am to 7 pm',
+  hours: 'Monday to Saturday, 9 am to 7 pm IST',
+  // Lucknow is the office address. The work is done for clients anywhere.
+  serves: 'Businesses across India and abroad',
   openDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
   opens: '09:00',
   closes: '19:00',

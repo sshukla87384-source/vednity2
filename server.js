@@ -167,7 +167,7 @@ app.get('/site.webmanifest', (req, res) => {
   res.type('application/manifest+json').set('Cache-Control', 'public, max-age=86400').send(JSON.stringify({
     name: 'Vednity',
     short_name: 'Vednity',
-    description: 'Digital marketing agency in Lucknow.',
+    description: 'Digital marketing agency. India and worldwide.',
     start_url: '/',
     display: 'browser',
     background_color: '#ffffff',

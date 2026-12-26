@@ -252,7 +252,7 @@ function statementSection() {
         <a class="btn btn--ink" href="${whatsappLink('Hi Vednity, I tried the statement on your website and would like a real estimate for my business.')}" rel="noopener" data-statement-wa>Send these numbers on WhatsApp</a>
         <a class="btn btn--plain" href="/contact">Ask for a real estimate</a>
       </div>
-      <p class="smallprint">An estimate, not a promise. Real click costs and enquiry rates depend on your city, your trade and your website. We measure yours in the first month.</p>
+      <p class="smallprint">An estimate, not a promise. Real click costs and enquiry rates depend on your market, your trade and your website. We measure yours in the first month.</p>
     </div>
   </div>
 </section>`;
@@ -272,7 +272,7 @@ function home() {
     <div class="hero__copy">
       <h1 class="display"><span class="display__line">Every marketing rupee,</span> <span class="display__line">written down.</span></h1>
       <p class="hindi hero__hindi" lang="hi">${c.hindi.hero}</p>
-      <p class="lead">Vednity is a digital marketing agency in Lucknow. We run your search, ads, social media, video and website, and at the end of every month you get one page that says what was spent and what came back.</p>
+      <p class="lead">Vednity is a digital marketing agency for businesses across India and abroad. We run your search, ads, social media, video and website, and at the end of every month you get one page that says what was spent and what came back.</p>
       ${checkForm({ id: 'hero-url', label: 'Start with a free check of your website' })}
       <ul class="assurances">
         <li>The audit is free</li>
@@ -305,6 +305,24 @@ function home() {
         </tr>`)}
       </tbody>
     </table>
+  </div>
+</section>
+
+<section class="sheet sheet--ink" id="where">
+  <div class="wrap where">
+    <div class="where__copy">
+      <h2 class="title title--big">We work wherever you are.</h2>
+      <p class="hindi" lang="hi">${c.hindi.footer}</p>
+      <p>Most of our work needs a clear brief and a good connection, not a meeting room. So we work with businesses across India and abroad, and we travel when a camera has to.</p>
+    </div>
+    <div class="pad pad--quiet">
+      <figure class="memo">
+        <figcaption class="memo__head"><span class="memo__title">Where the work is done</span></figcaption>
+        <ul class="memo__rows">
+          ${c.whereLines.map((line) => memoRow({ label: line.label, value: line.value }))}
+        </ul>
+      </figure>
+    </div>
   </div>
 </section>
 
@@ -342,7 +360,8 @@ ${statementSection()}
       <p class="note__sign"><span class="note__signature">${site.founder}</span><span class="note__role">Founder, Vednity</span></p>
     </div>
     <dl class="facts">
-      <div><dt>Based in</dt><dd>${site.city}, ${site.region}</dd></div>
+      <div><dt>We work with</dt><dd>${site.serves}</dd></div>
+      <div><dt>Office</dt><dd>${site.city}, ${site.region}</dd></div>
       <div><dt>We reply within</dt><dd>${cap(site.replyTime)}</dd></div>
       <div><dt>We speak</dt><dd>Hindi and English</dd></div>
       <div><dt>Hours</dt><dd>${site.hours}${openNow()}</dd></div>
@@ -373,8 +392,8 @@ ${closing()}`;
 
   return shell({
     path: '/',
-    title: 'Vednity | Digital marketing agency in Lucknow',
-    description: 'SEO, ads, social media, video and websites for Indian businesses. Every month you get a one-page statement of what was spent and what came back.',
+    title: 'Vednity | Digital marketing agency, India and worldwide',
+    description: 'SEO, ads, social media, video, websites and web apps for businesses in India and abroad. Every month, one page says what was spent and what came back.',
     body,
     data: [faqData([costQuestion, ...c.faqs])],
   });
@@ -430,7 +449,7 @@ function servicesIndex() {
 ${closing()}`;
   return shell({
     path: '/services',
-    title: 'Digital marketing services in Lucknow | Vednity',
+    title: 'Digital marketing, video and web services | Vednity',
     description: 'SEO, Google Ads, Meta Ads, social media, video, YouTube growth, websites and branding. Each has a job to do and a line on your statement.',
     body,
     data: [breadcrumbData([{ name: 'Home', path: '/' }, { name: 'Services', path: '/services' }])],
@@ -509,7 +528,7 @@ ${closing()}`;
         serviceType: s.longName,
         description: s.metaDescription,
         provider: { '@id': `${site.origin}/#business` },
-        areaServed: { '@type': 'Country', name: 'India' },
+        areaServed: [{ '@type': 'Country', name: 'India' }, 'Worldwide'],
         url: `${site.origin}/services/${s.slug}`,
       },
       faqData(s.faqs),
@@ -568,7 +587,7 @@ function check() {
   <div class="wrap audit">
     <div class="audit__copy">
       <h2 class="title">What a person adds.</h2>
-      <p>A machine can read your page. It cannot tell you why the shop down the road gets the calls. The full audit is done by someone on our team and is free.</p>
+      <p>A machine can read your page. It cannot tell you why a competitor gets the calls and you do not. The full audit is done by someone on our team and is free.</p>
       <ul class="ticks">${c.auditAdds.map((item) => html`<li>${item}</li>`)}</ul>
     </div>
     <div class="audit__form">
@@ -593,7 +612,7 @@ function about() {
   <div class="wrap">
     <h1 class="display display--page">An agency that keeps accounts.</h1>
     <p class="hindi" lang="hi">${c.hindi.about}</p>
-    <p class="lead">Vednity is a digital marketing team in Lucknow: strategists, designers, film-makers, developers and media buyers working as one. We started from a single belief, that marketing should be measurable.</p>
+    <p class="lead">Vednity is a team of strategists, designers, film-makers, developers and media buyers, working with businesses across India and abroad. We started from a single belief, that marketing should be measurable.</p>
   </div>
 </section>
 <div class="sheet sheet--flush">
@@ -620,7 +639,8 @@ ${filmSection({ title: 'Vednity in 21 seconds.', text: 'One question, one report
       <p class="note__sign"><span class="note__signature">${site.founder}</span><span class="note__role">Founder, Vednity</span></p>
     </div>
     <dl class="facts">
-      <div><dt>Based in</dt><dd>${site.city}, ${site.region} ${site.postalCode}</dd></div>
+      <div><dt>We work with</dt><dd>${site.serves}</dd></div>
+      <div><dt>Office</dt><dd>${site.city}, ${site.region} ${site.postalCode}</dd></div>
       <div><dt>We reply within</dt><dd>${cap(site.replyTime)}</dd></div>
       <div><dt>We speak</dt><dd>Hindi and English</dd></div>
       <div><dt>Hours</dt><dd>${site.hours}${openNow()}</dd></div>
@@ -641,8 +661,8 @@ ${filmSection({ title: 'Vednity in 21 seconds.', text: 'One question, one report
 ${closing({ title: 'Ask us for the hisaab.' })}`;
   return shell({
     path: '/about',
-    title: 'About Vednity | Digital marketing agency in Lucknow',
-    description: 'A digital marketing team in Lucknow that audits before it spends and reports every month in one plain page.',
+    title: 'About Vednity | Digital marketing agency',
+    description: 'A digital marketing team that audits before it spends and reports every month in one plain page, for businesses across India and abroad.',
     body,
     data: [breadcrumbData([{ name: 'Home', path: '/' }, { name: 'About', path: '/about' }])],
   });
@@ -657,7 +677,7 @@ function contact({ need = '', errors = null, values = null } = {}) {
   <div class="wrap">
     <h1 class="display display--page">Talk to us.</h1>
     <p class="hindi" lang="hi">${c.hindi.contact}</p>
-    <p class="lead">WhatsApp is fastest. Whichever way you write, a person replies within ${site.replyTime}.</p>
+    <p class="lead">WhatsApp is fastest. Wherever you are and whichever way you write, a person replies within ${site.replyTime}.</p>
   </div>
 </section>
 <div class="sheet sheet--flush">
@@ -666,7 +686,8 @@ function contact({ need = '', errors = null, values = null } = {}) {
       <a class="way" href="${WA_GENERAL}" rel="noopener"><span class="way__label">WhatsApp</span><span class="way__value">${site.phoneDisplay}</span></a>
       <a class="way" href="tel:${site.phoneLink}"><span class="way__label">Call</span><span class="way__value">${site.phoneDisplay}</span></a>
       <a class="way" href="mailto:${site.email}"><span class="way__label">Email</span><span class="way__value">${site.email}</span></a>
-      <div class="way way--static"><span class="way__label">Find us</span><span class="way__value">${site.city}, ${site.region} ${site.postalCode}</span><span class="way__extra">${site.hours}</span>${openNow()}</div>
+      <div class="way way--static"><span class="way__label">Office</span><span class="way__value">${site.city}, ${site.region} ${site.postalCode}</span><span class="way__extra">${site.hours}</span>${openNow()}</div>
+      <div class="way way--static"><span class="way__label">Where we work</span><span class="way__value">India and worldwide</span><span class="way__extra">Remote work for clients anywhere. Shoots on location anywhere in India.</span></div>
       <a class="way" href="/vednity.vcf" download="Vednity.vcf"><span class="way__label">Keep our number</span><span class="way__value">Save Vednity to your contacts</span></a>
     </div>
     <div class="contact__form">
@@ -677,7 +698,7 @@ function contact({ need = '', errors = null, values = null } = {}) {
 </div>`;
   return shell({
     path: '/contact',
-    title: 'Contact Vednity | Lucknow',
+    title: 'Contact Vednity | WhatsApp, phone and email',
     description: `Talk to Vednity on WhatsApp, by phone or by email. A person replies within ${site.replyTime}.`,
     body,
     data: [breadcrumbData([{ name: 'Home', path: '/' }, { name: 'Contact', path: '/contact' }])],
