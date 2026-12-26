@@ -272,7 +272,7 @@ try {
 // (No `require.main` guard: Hostinger loads this file through its own launcher.)
 if (process.env.NODE_ENV !== 'test') {
   const server = app.listen(settings.port, () => {
-    console.log(`Vednity site ready on port ${settings.port} (${settings.production ? 'production' : 'development'}), enquiries saved in ${leads.resolveDataDir()}`);
+    console.log(`Vednity site ready on port ${settings.port} (${settings.production ? 'production' : 'development'})`);
   });
   server.keepAliveTimeout = 65000;
   server.headersTimeout = 66000;
