@@ -175,7 +175,14 @@ app.get('/site.webmanifest', (req, res) => {
   }));
 });
 
-const health = (req, res) => res.set('Cache-Control', 'no-store').json({ ok: true, uptime: Math.round(process.uptime()) });
+// Also reports how the hosting layer describes the connection, which is what the HTTPS redirect relies on.
+const health = (req, res) => res.set('Cache-Control', 'no-store').json({
+  ok: true,
+  uptime: Math.round(process.uptime()),
+  node: process.version,
+  forwardedProto: req.headers['x-forwarded-proto'] || null,
+  secure: req.secure,
+});
 app.get('/healthz', health);
 app.get('/health', health);
 
