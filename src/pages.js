@@ -1,0 +1,702 @@
+'use strict';
+/**
+ * Page renderers. Each returns a complete HTML document as a string.
+ */
+const { html, raw } = require('./html');
+const { site, whatsappLink } = require('./config');
+const { shell, icons, faqData, breadcrumbData } = require('./layout');
+const c = require('./content');
+
+const WA_GENERAL = whatsappLink('Hi Vednity, I would like to talk about my marketing.');
+const WA_NO_SITE = whatsappLink('Hi Vednity, I do not have a website yet. Here is what my business does:');
+
+const rupees = (n) => `₹${Math.round(n).toLocaleString('en-IN')}`;
+const cap = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/* ---------- Shared pieces ---------- */
+
+function memoRow({ label, value, status }) {
+  return html`<li class="memo__row memo__row--${status || 'plain'}"><span class="memo__label">${label}</span><span class="memo__dots" aria-hidden="true"></span><span class="memo__value">${value}</span>${status ? html`<span class="memo__mark">${icons[status]}</span>` : ''}</li>`;
+}
+
+/** The website-check slip. Server-rendered with the example; the script swaps in real results. */
+function checkMemo() {
+  const ex = c.exampleCheck;
+  return html`
+<div class="pad">
+  <figure class="memo memo--check" data-memo>
+    <figcaption class="memo__head">
+      <span class="memo__title">Website check</span>
+      <span class="memo__site" data-memo-site>${ex.site}</span>
+      <span class="stamp" data-memo-stamp>Example</span>
+    </figcaption>
+    <ul class="memo__rows" data-memo-rows>
+      ${ex.rows.map(memoRow)}
+    </ul>
+    <div class="memo__foot">
+      <p class="memo__total"><span>Passed</span><strong data-memo-total>${ex.total}</strong></p>
+      <p class="memo__note" data-memo-note>${ex.note}</p>
+    </div>
+  </figure>
+</div>`;
+}
+
+function checkForm({ id, label }) {
+  return html`
+<form class="checkform" action="/check" method="get" data-check-form novalidate>
+  <label class="checkform__label" for="${id}">${label}</label>
+  <div class="checkform__row">
+    <input class="field" id="${id}" name="url" type="text" inputmode="url" autocomplete="url" autocapitalize="none" spellcheck="false" placeholder="yourbusiness.com" required>
+    <button class="btn btn--ink" type="submit" data-busy-label="Checking">Check my website</button>
+  </div>
+  <p class="checkform__status" data-check-status role="status"></p>
+  <p class="checkform__hint">About 10 seconds. No sign-up. <a href="${WA_NO_SITE}" rel="noopener">No website yet? Tell us on WhatsApp.</a></p>
+</form>`;
+}
+
+function leadForm({ heading, need = '', button = 'Send enquiry', compact = false, values = {} }) {
+  const v = (key) => String(values[key] || '').slice(0, 2000);
+  const chosen = v('need') || need;
+  return html`
+<form class="leadform${compact ? ' leadform--compact' : ''}" action="/contact" method="post" data-lead-form novalidate>
+  ${heading ? html`<h2 class="leadform__title">${heading}</h2>` : ''}
+  <div class="leadform__grid">
+    <div class="formrow">
+      <label for="lead-name">Your name</label>
+      <input class="field" id="lead-name" name="name" type="text" autocomplete="name" required maxlength="80" value="${v('name')}">
+      <p class="formrow__error" data-error-for="name"></p>
+    </div>
+    <div class="formrow">
+      <label for="lead-phone">Phone or WhatsApp number</label>
+      <input class="field" id="lead-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="24" value="${v('phone')}">
+      <p class="formrow__error" data-error-for="phone"></p>
+    </div>
+    <div class="formrow">
+      <label for="lead-email">Email <span class="formrow__optional">if you prefer it</span></label>
+      <input class="field" id="lead-email" name="email" type="email" autocomplete="email" maxlength="120" value="${v('email')}">
+      <p class="formrow__error" data-error-for="email"></p>
+    </div>
+    <div class="formrow">
+      <label for="lead-business">Business name or website <span class="formrow__optional">optional</span></label>
+      <input class="field" id="lead-business" name="business" type="text" autocomplete="organization" maxlength="140" value="${v('business')}">
+    </div>
+    <div class="formrow">
+      <label for="lead-need">What do you need?</label>
+      <select class="field" id="lead-need" name="need">
+        ${c.needs.map((item) => html`<option${item === chosen ? raw(' selected') : ''}>${item}</option>`)}
+      </select>
+    </div>
+    <div class="formrow formrow--wide">
+      <label for="lead-message">Anything we should know <span class="formrow__optional">optional</span></label>
+      <textarea class="field" id="lead-message" name="message" rows="4" maxlength="2000">${v('message')}</textarea>
+    </div>
+  </div>
+  <div class="formrow formrow--trap" aria-hidden="true">
+    <label for="lead-ref">Leave this box empty</label>
+    <input id="lead-ref" name="ref_code" type="text" tabindex="-1" autocomplete="off">
+  </div>
+  <input type="hidden" name="t" value="" data-form-token>
+  <input type="hidden" name="checked_site" value="" data-checked-site>
+  <input type="hidden" name="checked_score" value="" data-checked-score>
+  <div class="leadform__actions">
+    <button class="btn btn--ink" type="submit" data-busy-label="Sending">${button}</button>
+    <p class="leadform__privacy">We use this only to reply to you. <a href="/privacy">Privacy</a></p>
+  </div>
+  <p class="leadform__status" data-lead-status role="status"></p>
+</form>`;
+}
+
+function faqList(items, openIndex = -1) {
+  return html`<div class="faq">${items.map((item, index) => html`<details class="faq__item"${index === openIndex ? raw(' open') : ''}><summary>${item.q}</summary><p>${item.a}</p></details>`)}</div>`;
+}
+
+function closing({ title = 'Find out where your marketing money goes.' } = {}) {
+  return html`
+<section class="sheet sheet--ink closing">
+  <div class="wrap closing__grid">
+    <h2 class="title title--big">${title}</h2>
+    <div class="closing__side">
+      <p>Start with the free check. If it finds something worth fixing, a person will go through the rest with you.</p>
+      <div class="btnrow">
+        <a class="btn btn--yellow" href="/check">Check my website</a>
+        <a class="btn btn--onink" href="${WA_GENERAL}" rel="noopener">WhatsApp us</a>
+      </div>
+      <p class="closing__reach"><a href="tel:${site.phoneLink}">${site.phoneDisplay}</a><br><a href="mailto:${site.email}">${site.email}</a></p>
+    </div>
+  </div>
+</section>`;
+}
+
+/* ---------- Statement (the calculator on the home page) ---------- */
+
+const STATEMENT_DEFAULTS = { budget: 30000, cpc: 18, enquiry: 4, close: 20, sale: 8000 };
+
+function statementMaths({ budget, cpc, enquiry, close, sale }) {
+  const clicks = budget / cpc;
+  const enquiries = clicks * (enquiry / 100);
+  const customers = enquiries * (close / 100);
+  const sales = customers * sale;
+  return {
+    clicks: Math.round(clicks),
+    enquiries: Math.round(enquiries),
+    perEnquiry: enquiries >= 0.5 ? budget / enquiries : 0,
+    customers: Math.round(customers),
+    sales,
+    back: budget ? sales / budget : 0,
+  };
+}
+
+function statementVerdict(back) {
+  if (back < 1) return 'Losing money. We would pause this and fix the page before spending more.';
+  if (back < 2) return 'Roughly break-even once costs are counted. Fix before scaling.';
+  if (back < 4) return 'Healthy. Worth growing, slowly.';
+  return 'Strong on paper. Check the enquiry numbers are real before celebrating.';
+}
+
+function statementSection() {
+  const d = STATEMENT_DEFAULTS;
+  const m = statementMaths(d);
+  const dial = (name, label, min, max, step, value, shown) => html`
+      <div class="dial">
+        <label for="dial-${name}">${label}</label>
+        <output class="dial__value" for="dial-${name}" data-dial-out="${name}">${shown}</output>
+        <input id="dial-${name}" name="${name}" type="range" min="${min}" max="${max}" step="${step}" value="${value}">
+      </div>`;
+  return html`
+<section class="sheet sheet--yellow" id="statement">
+  <div class="wrap">
+    <header class="sheet__head">
+      <h2 class="title">A month, written down.</h2>
+      <p class="hindi" lang="hi">${c.hindi.statement}</p>
+    </header>
+    <div class="statement">
+      <div class="statement__dials">
+        <p class="statement__intro">This is the statement you would get from us at the end of every month. These numbers are made up. Move the sliders until they look like your business.</p>
+        <form data-statement-form>
+          ${dial('budget', 'Monthly ad budget', 5000, 300000, 1000, d.budget, rupees(d.budget))}
+          ${dial('cpc', 'Cost of one click', 2, 150, 1, d.cpc, rupees(d.cpc))}
+          ${dial('enquiry', 'Visitors who enquire', 0.5, 15, 0.5, d.enquiry, `${d.enquiry} in 100`)}
+          ${dial('close', 'Enquiries that buy', 2, 60, 1, d.close, `${d.close} in 100`)}
+          ${dial('sale', 'Average sale', 500, 200000, 500, d.sale, rupees(d.sale))}
+        </form>
+      </div>
+      <div class="pad pad--quiet">
+        <figure class="memo memo--statement" aria-live="polite">
+          <figcaption class="memo__head">
+            <span class="memo__title">Statement for the month</span>
+            <span class="stamp">Example</span>
+          </figcaption>
+          <ul class="memo__rows">
+            <li class="memo__row"><span class="memo__label">Ad spend, paid direct by you</span><span class="memo__dots" aria-hidden="true"></span><span class="memo__value" data-s="budget">${rupees(d.budget)}</span></li>
+            <li class="memo__row"><span class="memo__label">Clicks to your website</span><span class="memo__dots" aria-hidden="true"></span><span class="memo__value" data-s="clicks">${m.clicks.toLocaleString('en-IN')}</span></li>
+            <li class="memo__row"><span class="memo__label">Enquiries: calls, forms, WhatsApp</span><span class="memo__dots" aria-hidden="true"></span><span class="memo__value" data-s="enquiries">${m.enquiries.toLocaleString('en-IN')}</span></li>
+            <li class="memo__row"><span class="memo__label">Cost of each enquiry</span><span class="memo__dots" aria-hidden="true"></span><span class="memo__value" data-s="perEnquiry">${rupees(m.perEnquiry)}</span></li>
+            <li class="memo__row"><span class="memo__label">New customers</span><span class="memo__dots" aria-hidden="true"></span><span class="memo__value" data-s="customers">${m.customers.toLocaleString('en-IN')}</span></li>
+            <li class="memo__row"><span class="memo__label">Sales from those customers</span><span class="memo__dots" aria-hidden="true"></span><span class="memo__value" data-s="sales">${rupees(m.sales)}</span></li>
+          </ul>
+          <div class="memo__foot">
+            <p class="memo__total"><span>Back for every ₹1 spent</span><strong data-s="back">₹${m.back.toFixed(2)}</strong></p>
+            <p class="memo__note" data-s="verdict">${statementVerdict(m.back)}</p>
+          </div>
+        </figure>
+      </div>
+    </div>
+    <div class="statement__after">
+      <div class="btnrow">
+        <a class="btn btn--ink" href="${whatsappLink('Hi Vednity, I tried the statement on your website and would like a real estimate for my business.')}" rel="noopener" data-statement-wa>Send these numbers on WhatsApp</a>
+        <a class="btn btn--plain" href="/contact">Ask for a real estimate</a>
+      </div>
+      <p class="smallprint">An estimate, not a promise. Real click costs and enquiry rates depend on your city, your trade and your website. We measure yours in the first month.</p>
+    </div>
+  </div>
+</section>`;
+}
+
+/* ---------- Home ---------- */
+
+const costQuestion = {
+  q: 'What does it cost?',
+  a: 'The website check and the full audit are free. After the audit you get a written monthly quote for exactly the work your business needs. Nothing starts until you agree to it, and it runs month to month. Your ad budget is separate: it goes straight from you to Google or Meta, and you can see every rupee in your own account.',
+};
+
+function home() {
+  const body = html`
+<section class="sheet hero">
+  <div class="wrap hero__grid">
+    <div class="hero__copy">
+      <h1 class="display"><span class="display__line">Every marketing rupee,</span> <span class="display__line">written down.</span></h1>
+      <p class="hindi hero__hindi" lang="hi">${c.hindi.hero}</p>
+      <p class="lead">Vednity is a digital marketing agency in Lucknow. We run your search, ads, social media and website, and at the end of every month you get one page that says what was spent and what came back.</p>
+      ${checkForm({ id: 'hero-url', label: 'Start with a free check of your website' })}
+    </div>
+    <div class="hero__memo">
+      ${checkMemo()}
+      <p class="hero__after" data-memo-after hidden>Want a person to go through the rest? <a href="/contact?need=Full+audit" data-audit-link>Ask for the full audit, free.</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="sheet" id="services">
+  <div class="wrap">
+    <header class="sheet__head">
+      <h2 class="title">Six things we do, and what each one reports back.</h2>
+    </header>
+    <table class="ratecard">
+      <thead>
+        <tr><th scope="col">What we do</th><th scope="col">What it is for</th><th scope="col">On your statement</th></tr>
+      </thead>
+      <tbody>
+        ${c.services.map((s) => html`<tr>
+          <th scope="row"><a class="ratecard__link" href="/services/${s.slug}">${s.name}</a></th>
+          <td data-label="What it is for">${s.purpose}</td>
+          <td data-label="On your statement">${s.reports}</td>
+        </tr>`)}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+${statementSection()}
+
+<section class="sheet" id="first-90-days">
+  <div class="wrap">
+    <header class="sheet__head">
+      <h2 class="title">The first 90 days.</h2>
+      <p class="hindi" lang="hi">${c.hindi.steps}</p>
+    </header>
+    <ol class="steps">
+      ${c.steps.map((step) => html`<li class="step"><p class="step__when">${step.when}</p><h3 class="step__title">${step.title}</h3><p class="step__text">${step.text}</p></li>`)}
+    </ol>
+  </div>
+</section>
+
+<section class="sheet sheet--pink" id="wont">
+  <div class="wrap">
+    <header class="sheet__head">
+      <h2 class="title">Six things we will not do.</h2>
+      <p class="hindi" lang="hi">${c.hindi.wonts}</p>
+    </header>
+    <ul class="wonts">
+      ${c.wonts.map((item) => html`<li class="wont">${icons.cross}<div><h3 class="wont__title">${item.title}</h3><p class="wont__text">${item.text}</p></div></li>`)}
+    </ul>
+  </div>
+</section>
+
+<section class="sheet" id="who">
+  <div class="wrap note">
+    <div class="note__body">
+      <h2 class="title">Who you will be talking to.</h2>
+      ${c.founderNote.map((para) => html`<p class="note__para">${para}</p>`)}
+      <p class="note__sign"><span class="note__signature">${site.founder}</span><span class="note__role">Founder, Vednity</span></p>
+    </div>
+    <dl class="facts">
+      <div><dt>Based in</dt><dd>${site.city}, ${site.region}</dd></div>
+      <div><dt>We reply within</dt><dd>${cap(site.replyTime)}</dd></div>
+      <div><dt>We speak</dt><dd>Hindi and English</dd></div>
+      <div><dt>Hours</dt><dd>${site.hours}</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="sheet" id="questions">
+  <div class="wrap">
+    <header class="sheet__head">
+      <h2 class="title">Questions people ask before they call.</h2>
+    </header>
+    <div class="asked">
+      ${faqList([costQuestion, ...c.faqs], 0)}
+      <div class="pad pad--quiet asked__card">
+        <figure class="memo memo--cost">
+          <figcaption class="memo__head"><span class="memo__title">Rate card</span></figcaption>
+          <ul class="memo__rows">
+            ${c.costLines.map((line) => memoRow({ label: line.label, value: line.value }))}
+          </ul>
+        </figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+${closing()}`;
+
+  return shell({
+    path: '/',
+    title: 'Vednity | Digital marketing agency in Lucknow',
+    description: 'SEO, Google and Meta ads, social media and websites for Indian businesses. Every month you get a one-page statement of what was spent and what came back.',
+    body,
+    data: [faqData([costQuestion, ...c.faqs])],
+  });
+}
+
+/* ---------- Services ---------- */
+
+function servicesIndex() {
+  const body = html`
+<section class="sheet pagehead">
+  <div class="wrap">
+    <h1 class="display display--page">What we do.</h1>
+    <p class="hindi" lang="hi">${c.hindi.services}</p>
+    <p class="lead">Six kinds of work. Each one has a job to do for your business and a line on your monthly statement that shows whether it did it.</p>
+  </div>
+</section>
+<section class="sheet sheet--flush">
+  <div class="wrap">
+    <table class="ratecard">
+      <thead>
+        <tr><th scope="col">What we do</th><th scope="col">What it is for</th><th scope="col">On your statement</th></tr>
+      </thead>
+      <tbody>
+        ${c.services.map((s) => html`<tr>
+          <th scope="row"><a class="ratecard__link" href="/services/${s.slug}">${s.name}</a></th>
+          <td data-label="What it is for">${s.purpose}</td>
+          <td data-label="On your statement">${s.reports}</td>
+        </tr>`)}
+      </tbody>
+    </table>
+  </div>
+</section>
+<section class="sheet sheet--yellow">
+  <div class="wrap prose">
+    <h2 class="title">Not sure where to start?</h2>
+    <p>Start with whatever is closest to the sale. If people already search for what you sell, start with Google. If they do not know they want it yet, start with Instagram. If your website is slow or confusing, fix that before you pay for visitors.</p>
+    <p>The free audit tells you which of these is true for your business.</p>
+    <div class="btnrow">
+      <a class="btn btn--ink" href="/check">Check my website</a>
+      <a class="btn btn--plain" href="/contact?need=Full+audit">Ask for the full audit</a>
+    </div>
+  </div>
+</section>
+${closing()}`;
+  return shell({
+    path: '/services',
+    title: 'Digital marketing services in Lucknow | Vednity',
+    description: 'SEO, Google Ads, Meta Ads, social media, websites and branding. Each service has a job to do and a line on your monthly statement.',
+    body,
+    data: [breadcrumbData([{ name: 'Home', path: '/' }, { name: 'Services', path: '/services' }])],
+  });
+}
+
+function servicePage(slug) {
+  const s = c.services.find((item) => item.slug === slug);
+  if (!s) return null;
+  const others = c.services.filter((item) => item.slug !== slug);
+  const body = html`
+<section class="sheet pagehead">
+  <div class="wrap">
+    <p class="crumbs"><a href="/services">Services</a> / ${s.longName}</p>
+    <h1 class="display display--page">${s.promise}</h1>
+    <p class="lead">${s.intro}</p>
+  </div>
+</section>
+<section class="sheet sheet--flush">
+  <div class="wrap service">
+    <div class="service__main">
+      ${s.blocks.map((block) => html`
+      <div class="service__block">
+        <h2 class="subtitle">${block.title}</h2>
+        <ul class="ticks">${block.items.map((item) => html`<li>${item}</li>`)}</ul>
+      </div>`)}
+      <div class="service__block">
+        <h2 class="subtitle">What we need from you</h2>
+        <ul class="ticks ticks--plain">${s.need.map((item) => html`<li>${item}</li>`)}</ul>
+      </div>
+      <div class="service__block">
+        <h2 class="subtitle">An honest timeline</h2>
+        <p>${s.timeline}</p>
+      </div>
+    </div>
+    <aside class="service__side">
+      <div class="pad pad--quiet">
+        <figure class="memo memo--cost">
+          <figcaption class="memo__head"><span class="memo__title">On your statement</span></figcaption>
+          <ul class="memo__list">${s.statement.map((item) => html`<li>${item}</li>`)}</ul>
+        </figure>
+      </div>
+    </aside>
+  </div>
+</section>
+<section class="sheet sheet--pink">
+  <div class="wrap">
+    <header class="sheet__head"><h2 class="title">Asked about ${s.mention}.</h2></header>
+    ${faqList(s.faqs)}
+    <div class="btnrow btnrow--spaced">
+      <a class="btn btn--ink" href="/contact?need=${encodeURIComponent(s.need_label)}">Talk to us about ${s.mention}</a>
+      <a class="btn btn--plain" href="/check">Check my website first</a>
+    </div>
+  </div>
+</section>
+<section class="sheet">
+  <div class="wrap">
+    <header class="sheet__head"><h2 class="title">The other five.</h2></header>
+    <ul class="others">
+      ${others.map((o) => html`<li><a href="/services/${o.slug}"><span class="others__name">${o.name}</span><span class="others__what">${o.purpose}</span></a></li>`)}
+    </ul>
+  </div>
+</section>
+${closing()}`;
+  return shell({
+    path: `/services/${s.slug}`,
+    title: s.metaTitle,
+    description: s.metaDescription,
+    body,
+    data: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Service',
+        name: s.longName,
+        serviceType: s.longName,
+        description: s.metaDescription,
+        provider: { '@id': `${site.origin}/#business` },
+        areaServed: { '@type': 'Country', name: 'India' },
+        url: `${site.origin}/services/${s.slug}`,
+      },
+      faqData(s.faqs),
+      breadcrumbData([{ name: 'Home', path: '/' }, { name: 'Services', path: '/services' }, { name: s.longName, path: `/services/${s.slug}` }]),
+    ],
+  });
+}
+
+
+/* ---------- Check ---------- */
+
+function check() {
+  const body = html`
+<section class="sheet hero hero--check">
+  <div class="wrap hero__grid">
+    <div class="hero__copy">
+      <h1 class="display display--page">Check your website.</h1>
+      <p class="hindi hero__hindi" lang="hi">${c.hindi.check}</p>
+      <p class="lead">Type your address. In about ten seconds you will see twelve things that decide whether your site brings enquiries or loses them.</p>
+      ${checkForm({ id: 'check-url', label: 'Your website address' })}
+      <noscript><p class="notice">The check needs JavaScript. If it is switched off, message us on WhatsApp and a person will check your site instead.</p></noscript>
+    </div>
+    <div class="hero__memo">
+      ${checkMemo()}
+      <p class="hero__after" data-memo-after hidden>Want a person to go through the rest? <a href="#audit" data-audit-link>Ask for the full audit, free.</a></p>
+    </div>
+  </div>
+</section>
+<section class="sheet" data-fixes hidden>
+  <div class="wrap">
+    <header class="sheet__head"><h2 class="title">What to fix, in order.</h2></header>
+    <ol class="fixes" data-fixes-list></ol>
+  </div>
+</section>
+<section class="sheet sheet--yellow">
+  <div class="wrap">
+    <header class="sheet__head"><h2 class="title">What the check looks at, and why it matters.</h2></header>
+    <dl class="glossary">
+      ${c.checkExplainers.map((item) => html`<div><dt>${item.label}</dt><dd>${item.why}</dd></div>`)}
+    </dl>
+  </div>
+</section>
+<section class="sheet" id="audit">
+  <div class="wrap audit">
+    <div class="audit__copy">
+      <h2 class="title">What a person adds.</h2>
+      <p>A machine can read your page. It cannot tell you why the shop down the road gets the calls. The full audit is done by someone on our team and is free.</p>
+      <ul class="ticks">${c.auditAdds.map((item) => html`<li>${item}</li>`)}</ul>
+    </div>
+    <div class="audit__form">
+      ${leadForm({ heading: 'Ask for the full audit', need: 'Full audit', button: 'Request my audit', compact: true })}
+    </div>
+  </div>
+</section>`;
+  return shell({
+    path: '/check',
+    title: 'Free website check | Vednity',
+    description: 'Type your website address and see in ten seconds how it does on twelve things that decide whether it brings enquiries. Free, no sign-up.',
+    body,
+    data: [breadcrumbData([{ name: 'Home', path: '/' }, { name: 'Free website check', path: '/check' }])],
+  });
+}
+
+/* ---------- About ---------- */
+
+function about() {
+  const body = html`
+<section class="sheet pagehead">
+  <div class="wrap">
+    <h1 class="display display--page">An agency that keeps accounts.</h1>
+    <p class="hindi" lang="hi">${c.hindi.about}</p>
+    <p class="lead">Vednity is a digital marketing team in Lucknow: strategists, designers, developers and media buyers working as one. We started from a single belief, that marketing should be measurable.</p>
+  </div>
+</section>
+<section class="sheet sheet--flush">
+  <div class="wrap prose prose--wide">
+    <p class="prose__big">So we work the way a careful shopkeeper keeps books. Before we spend, we check. While we spend, we count. At the end of the month we write it down and show you.</p>
+  </div>
+</section>
+<section class="sheet sheet--yellow">
+  <div class="wrap">
+    <header class="sheet__head"><h2 class="title">Three habits.</h2></header>
+    <ol class="steps steps--three">
+      <li class="step"><p class="step__when">First</p><h3 class="step__title">Look before spending.</h3><p class="step__text">Every engagement starts with an audit of what you already have. We quote after it, because before it we would be guessing.</p></li>
+      <li class="step"><p class="step__when">Always</p><h3 class="step__title">Count everything.</h3><p class="step__text">Tracking is set up properly from the first day: calls, forms, WhatsApp clicks. If it is not counted, it does not go on the statement.</p></li>
+      <li class="step"><p class="step__when">Every month</p><h3 class="step__title">Say it plainly.</h3><p class="step__text">One page, plain language, one person you can call about it. Good news and bad news get the same size type.</p></li>
+    </ol>
+  </div>
+</section>
+<section class="sheet">
+  <div class="wrap note">
+    <div class="note__body">
+      <h2 class="title">From the founder.</h2>
+      ${c.founderNote.map((para) => html`<p class="note__para">${para}</p>`)}
+      <p class="note__sign"><span class="note__signature">${site.founder}</span><span class="note__role">Founder, Vednity</span></p>
+    </div>
+    <dl class="facts">
+      <div><dt>Based in</dt><dd>${site.city}, ${site.region} ${site.postalCode}</dd></div>
+      <div><dt>We reply within</dt><dd>${cap(site.replyTime)}</dd></div>
+      <div><dt>We speak</dt><dd>Hindi and English</dd></div>
+      <div><dt>Hours</dt><dd>${site.hours}</dd></div>
+    </dl>
+  </div>
+</section>
+<section class="sheet sheet--pink">
+  <div class="wrap">
+    <header class="sheet__head">
+      <h2 class="title">Six things we will not do.</h2>
+      <p class="hindi" lang="hi">${c.hindi.wonts}</p>
+    </header>
+    <ul class="wonts">
+      ${c.wonts.map((item) => html`<li class="wont">${icons.cross}<div><h3 class="wont__title">${item.title}</h3><p class="wont__text">${item.text}</p></div></li>`)}
+    </ul>
+  </div>
+</section>
+${closing({ title: 'Ask us for the hisaab.' })}`;
+  return shell({
+    path: '/about',
+    title: 'About Vednity | Digital marketing agency in Lucknow',
+    description: 'A digital marketing team in Lucknow that audits before it spends and reports every month in one plain page.',
+    body,
+    data: [breadcrumbData([{ name: 'Home', path: '/' }, { name: 'About', path: '/about' }])],
+  });
+}
+
+/* ---------- Contact ---------- */
+
+function contact({ need = '', errors = null, values = null } = {}) {
+  const chosen = c.needs.includes(need) ? need : '';
+  const body = html`
+<section class="sheet pagehead">
+  <div class="wrap">
+    <h1 class="display display--page">Talk to us.</h1>
+    <p class="hindi" lang="hi">${c.hindi.contact}</p>
+    <p class="lead">WhatsApp is fastest. Whichever way you write, a person replies within ${site.replyTime}.</p>
+  </div>
+</section>
+<section class="sheet sheet--flush">
+  <div class="wrap contact">
+    <div class="contact__ways">
+      <a class="way" href="${WA_GENERAL}" rel="noopener"><span class="way__label">WhatsApp</span><span class="way__value">${site.phoneDisplay}</span></a>
+      <a class="way" href="tel:${site.phoneLink}"><span class="way__label">Call</span><span class="way__value">${site.phoneDisplay}</span></a>
+      <a class="way" href="mailto:${site.email}"><span class="way__label">Email</span><span class="way__value">${site.email}</span></a>
+      <div class="way way--static"><span class="way__label">Find us</span><span class="way__value">${site.city}, ${site.region} ${site.postalCode}</span><span class="way__extra">${site.hours}</span></div>
+    </div>
+    <div class="contact__form">
+      ${errors ? html`<p class="notice notice--error" role="alert">${Object.values(errors)[0]}</p>` : ''}
+      ${leadForm({ heading: 'Or write to us here', need: chosen, values: values || {} })}
+    </div>
+  </div>
+</section>`;
+  return shell({
+    path: '/contact',
+    title: 'Contact Vednity | Lucknow',
+    description: `Talk to Vednity on WhatsApp, by phone or by email. A person replies within ${site.replyTime}.`,
+    body,
+    data: [breadcrumbData([{ name: 'Home', path: '/' }, { name: 'Contact', path: '/contact' }])],
+  });
+}
+
+function thanks() {
+  const body = html`
+<section class="sheet pagehead">
+  <div class="wrap">
+    <h1 class="display display--page">Enquiry sent.</h1>
+    <p class="lead">A person will reply within ${site.replyTime}. If it is urgent, WhatsApp reaches us fastest.</p>
+    <div class="btnrow">
+      <a class="btn btn--yellow" href="${WA_GENERAL}" rel="noopener">WhatsApp us</a>
+      <a class="btn btn--plain" href="/">Back to the home page</a>
+    </div>
+  </div>
+</section>`;
+  return shell({ path: '/thanks', title: 'Enquiry sent | Vednity', description: 'Your enquiry has reached Vednity.', body, noindex: true });
+}
+
+/* ---------- Legal and errors ---------- */
+
+function legalPage({ path, heading, intro, sections, title, description }) {
+  const body = html`
+<section class="sheet pagehead">
+  <div class="wrap">
+    <h1 class="display display--page">${heading}</h1>
+    <p class="lead">${intro}</p>
+  </div>
+</section>
+<section class="sheet sheet--flush">
+  <div class="wrap prose">
+    ${sections.map((section) => html`<h2 class="subtitle">${section.title}</h2>${section.body.map((para) => html`<p>${para}</p>`)}`)}
+    <h2 class="subtitle">Contact</h2>
+    <p>Vednity, ${site.city}, ${site.region} ${site.postalCode}, India. <a href="mailto:${site.email}">${site.email}</a>, <a href="tel:${site.phoneLink}">${site.phoneDisplay}</a>.</p>
+    <p class="smallprint">Last updated ${c.legal.updated}.</p>
+  </div>
+</section>`;
+  return shell({ path, title, description, body });
+}
+
+const privacy = () => legalPage({
+  path: '/privacy',
+  heading: 'Privacy.',
+  intro: 'What this website collects, what we do with it, and how to have it removed.',
+  sections: c.legal.privacy,
+  title: 'Privacy | Vednity',
+  description: 'What the Vednity website collects, why, and how to ask for it to be removed.',
+});
+
+const terms = () => legalPage({
+  path: '/terms',
+  heading: 'Terms.',
+  intro: 'The short version: this website informs, the check is automated, and real work starts with a written agreement.',
+  sections: c.legal.terms,
+  title: 'Terms | Vednity',
+  description: 'Terms for using the Vednity website and its free website check.',
+});
+
+function notFound() {
+  const body = html`
+<section class="sheet pagehead">
+  <div class="wrap">
+    <h1 class="display display--page">This page is not in our books.</h1>
+    <p class="lead">The address may be old or mistyped. These are the pages people usually want.</p>
+    <div class="btnrow">
+      <a class="btn btn--ink" href="/">Home</a>
+      <a class="btn btn--plain" href="/services">Services</a>
+      <a class="btn btn--plain" href="/check">Free website check</a>
+      <a class="btn btn--plain" href="/contact">Contact</a>
+    </div>
+  </div>
+</section>`;
+  return shell({ path: '/404', title: 'Page not found | Vednity', description: 'That page does not exist.', body, noindex: true });
+}
+
+function serverError() {
+  const body = html`
+<section class="sheet pagehead">
+  <div class="wrap">
+    <h1 class="display display--page">Something broke on our side.</h1>
+    <p class="lead">It is not your connection. Try again in a minute, or reach us directly.</p>
+    <div class="btnrow">
+      <a class="btn btn--yellow" href="${WA_GENERAL}" rel="noopener">WhatsApp us</a>
+      <a class="btn btn--plain" href="/">Home</a>
+    </div>
+  </div>
+</section>`;
+  return shell({ path: '/500', title: 'Something broke | Vednity', description: 'An error occurred.', body, noindex: true });
+}
+
+const sitemapPaths = () => ['/', '/services', ...c.services.map((s) => `/services/${s.slug}`), '/check', '/about', '/contact', '/privacy', '/terms'];
+
+module.exports = {
+  home, servicesIndex, servicePage, check, about, contact, thanks, privacy, terms, notFound, serverError, sitemapPaths,
+  STATEMENT_DEFAULTS,
+};
