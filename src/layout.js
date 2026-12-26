@@ -44,7 +44,7 @@ const businessData = () => ({
   '@id': `${site.origin}/#business`,
   name: site.name,
   url: `${site.origin}/`,
-  description: 'Digital marketing agency in Lucknow: SEO, Google and Meta ads, social media, websites and branding, reported in a monthly statement.',
+  description: 'Digital marketing agency in Lucknow: SEO, Google and Meta ads, social media, video production, YouTube growth, websites and branding, reported in a monthly statement.',
   image: `${site.origin}/assets/img/og.png`,
   telephone: site.phoneLink,
   email: site.email,

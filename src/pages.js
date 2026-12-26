@@ -12,6 +12,7 @@ const WA_NO_SITE = whatsappLink('Hi Vednity, I do not have a website yet. Here i
 
 const rupees = (n) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 const cap = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+const inWords = (n) => ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][n] || String(n);
 
 /* ---------- Shared pieces ---------- */
 
@@ -226,7 +227,7 @@ function home() {
     <div class="hero__copy">
       <h1 class="display"><span class="display__line">Every marketing rupee,</span> <span class="display__line">written down.</span></h1>
       <p class="hindi hero__hindi" lang="hi">${c.hindi.hero}</p>
-      <p class="lead">Vednity is a digital marketing agency in Lucknow. We run your search, ads, social media and website, and at the end of every month you get one page that says what was spent and what came back.</p>
+      <p class="lead">Vednity is a digital marketing agency in Lucknow. We run your search, ads, social media, video and website, and at the end of every month you get one page that says what was spent and what came back.</p>
       ${checkForm({ id: 'hero-url', label: 'Start with a free check of your website' })}
     </div>
     <div class="hero__memo">
@@ -239,7 +240,7 @@ function home() {
 <section class="sheet" id="services">
   <div class="wrap">
     <header class="sheet__head">
-      <h2 class="title">Six things we do, and what each one reports back.</h2>
+      <h2 class="title">${cap(inWords(c.services.length))} things we do, and what each one reports back.</h2>
     </header>
     <table class="ratecard">
       <thead>
@@ -322,7 +323,7 @@ ${closing()}`;
   return shell({
     path: '/',
     title: 'Vednity | Digital marketing agency in Lucknow',
-    description: 'SEO, Google and Meta ads, social media and websites for Indian businesses. Every month you get a one-page statement of what was spent and what came back.',
+    description: 'SEO, ads, social media, video and websites for Indian businesses. Every month you get a one-page statement of what was spent and what came back.',
     body,
     data: [faqData([costQuestion, ...c.faqs])],
   });
@@ -336,7 +337,7 @@ function servicesIndex() {
   <div class="wrap">
     <h1 class="display display--page">What we do.</h1>
     <p class="hindi" lang="hi">${c.hindi.services}</p>
-    <p class="lead">Six kinds of work. Each one has a job to do for your business and a line on your monthly statement that shows whether it did it.</p>
+    <p class="lead">${cap(inWords(c.services.length))} kinds of work. Each one has a job to do for your business and a line on your statement that shows whether it did it.</p>
   </div>
 </section>
 <section class="sheet sheet--flush">
@@ -370,7 +371,7 @@ ${closing()}`;
   return shell({
     path: '/services',
     title: 'Digital marketing services in Lucknow | Vednity',
-    description: 'SEO, Google Ads, Meta Ads, social media, websites and branding. Each service has a job to do and a line on your monthly statement.',
+    description: 'SEO, Google Ads, Meta Ads, social media, video, YouTube growth, websites and branding. Each has a job to do and a line on your statement.',
     body,
     data: [breadcrumbData([{ name: 'Home', path: '/' }, { name: 'Services', path: '/services' }])],
   });
@@ -427,7 +428,7 @@ function servicePage(slug) {
 </section>
 <section class="sheet">
   <div class="wrap">
-    <header class="sheet__head"><h2 class="title">The other five.</h2></header>
+    <header class="sheet__head"><h2 class="title">The other ${inWords(others.length)}.</h2></header>
     <ul class="others">
       ${others.map((o) => html`<li><a href="/services/${o.slug}"><span class="others__name">${o.name}</span><span class="others__what">${o.purpose}</span></a></li>`)}
     </ul>
@@ -519,7 +520,7 @@ function about() {
   <div class="wrap">
     <h1 class="display display--page">An agency that keeps accounts.</h1>
     <p class="hindi" lang="hi">${c.hindi.about}</p>
-    <p class="lead">Vednity is a digital marketing team in Lucknow: strategists, designers, developers and media buyers working as one. We started from a single belief, that marketing should be measurable.</p>
+    <p class="lead">Vednity is a digital marketing team in Lucknow: strategists, designers, film-makers, developers and media buyers working as one. We started from a single belief, that marketing should be measurable.</p>
   </div>
 </section>
 <section class="sheet sheet--flush">
