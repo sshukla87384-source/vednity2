@@ -4,7 +4,7 @@
  */
 const { html, raw } = require('./html');
 const { site, whatsappLink } = require('./config');
-const { shell, icons, faqData, breadcrumbData, openNow } = require('./layout');
+const { shell, icons, asset, faqData, breadcrumbData, openNow } = require('./layout');
 const c = require('./content');
 
 const WA_GENERAL = whatsappLink('Hi Vednity, I would like to talk about my marketing.');
@@ -149,6 +149,25 @@ function closing({ title = 'Find out where your marketing money goes.' } = {}) {
       </div>
       <p class="closing__reach"><a href="tel:${site.phoneLink}">${site.phoneDisplay}</a><br><a href="mailto:${site.email}">${site.email}</a></p>
       ${openNow()}
+    </div>
+  </div>
+</section>`;
+}
+
+/** The 21-second brand film. It has no sound, so what it says is also written beside it. */
+function filmSection({ title, text }) {
+  return html`
+<section class="sheet sheet--ink" id="film">
+  <div class="wrap film">
+    <div class="film__copy">
+      <h2 class="title">${title}</h2>
+      <p>${text}</p>
+      <p class="film__said">No sound. On screen: “Where did the money go?”, a report full of numbers and no sales, the statement we send instead, and “Every marketing rupee, written down.”</p>
+    </div>
+    <div class="pad pad--quiet film__frame">
+      <video class="film__video" controls playsinline preload="none" poster="${asset('img/film-poster.jpg')}" width="720" height="1280" aria-label="Vednity brand film, 21 seconds, no sound">
+        <source src="${asset('video/vednity-film.mp4')}" type="video/mp4">
+      </video>
     </div>
   </div>
 </section>`;
@@ -457,6 +476,7 @@ function servicePage(slug) {
     </aside>
   </div>
 </section>
+${s.slug === 'video-production' ? filmSection({ title: 'The film we made for ourselves.', text: 'Twenty-one seconds, written and animated to say one thing. Yours would say your one thing, in every size your ads need.' }) : ''}
 <section class="sheet sheet--pink">
   <div class="wrap">
     <header class="sheet__head"><h2 class="title">Asked about ${s.mention}.</h2></header>
@@ -591,6 +611,7 @@ function about() {
     </ol>
   </div>
 </section>
+${filmSection({ title: 'Vednity in 21 seconds.', text: 'One question, one report that dodges it, and the page we send instead.' })}
 <section class="sheet">
   <div class="wrap note">
     <div class="note__body">

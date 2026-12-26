@@ -214,6 +214,12 @@ function request(base, method, pathname, body, headers = {}) {
     assert.ok(check.includes('name="rival"') && check.includes('data-versus-rows'));
     assert.ok(!(await request(base, 'GET', '/')).text.includes('name="rival"'));
     assert.ok((await request(base, 'GET', '/services')).text.includes('The phone does not ring.'));
+    // The brand film is on the two pages it belongs on, and streams in ranges.
+    for (const p of ['/about', '/services/video-production']) assert.ok((await request(base, 'GET', p)).text.includes('<video class="film__video"'), p);
+    assert.ok(!(await request(base, 'GET', '/services/seo')).text.includes('<video'));
+    const film = await request(base, 'GET', '/assets/video/vednity-film.mp4', undefined, { Range: 'bytes=0-99' });
+    assert.strictEqual(film.status, 206);
+    assert.strictEqual(film.headers['content-type'], 'video/mp4');
   });
   test('security headers, redirects and 404s', async () => {
     const home = await request(base, 'GET', '/');

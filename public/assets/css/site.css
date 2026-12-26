@@ -448,6 +448,17 @@ textarea.field { resize: vertical; min-height: 6.5rem; }
 .closing__reach { font-weight: 700; font-size: 1.25rem; line-height: 1.6; }
 @media (min-width: 900px) { .closing__grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: 4rem; align-items: end; } }
 
+/* ---------- The brand film ---------- */
+.film { display: grid; gap: 2.5rem; align-items: center; }
+.film__copy p { margin-top: 1.2rem; max-width: 30rem; font-size: 1.15rem; }
+.film__copy .film__said { font-size: 0.95rem; color: rgb(255 255 255 / 0.8); }
+.film__frame { width: min(100% - 0.6rem, 19rem); }
+.film__video { position: relative; z-index: 1; display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border: 2px solid #fff; background: #fff; }
+@media (min-width: 860px) {
+  .film { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); column-gap: 5rem; }
+  .film__frame { justify-self: end; }
+}
+
 /* ---------- Footer ---------- */
 .colophon { border-top: var(--rule); padding-block: clamp(2.5rem, 6vw, 4.5rem) 6.5rem; }
 .colophon__top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 2rem; padding-bottom: 2rem; border-bottom: var(--rule); }

@@ -19,10 +19,18 @@ function fingerprint(...files) {
   }
   return hash.digest('hex').slice(0, 10);
 }
-const fontFiles = (() => {
-  try { return fs.readdirSync(path.join(PUBLIC_DIR, 'assets', 'fonts')).sort().map((name) => `assets/fonts/${name}`); } catch { return []; }
+// Every file under /assets goes into the version stamp, so a changed font, picture or film gets a new address.
+const assetFiles = (() => {
+  const found = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(path.join(PUBLIC_DIR, dir), { withFileTypes: true })) {
+      if (entry.isDirectory()) walk(`${dir}/${entry.name}`); else found.push(`${dir}/${entry.name}`);
+    }
+  };
+  try { walk('assets'); } catch { /* the stamp falls back to file names */ }
+  return found.sort();
 })();
-const assetVersion = fingerprint('assets/css/site.css', 'assets/js/site.js', ...fontFiles);
+const assetVersion = fingerprint(...assetFiles);
 const asset = (file) => `/assets/${file}?v=${assetVersion}`;
 
 /* ---------- Marks ---------- */
