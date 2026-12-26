@@ -4,7 +4,7 @@
  */
 const { html, raw } = require('./html');
 const { site, whatsappLink } = require('./config');
-const { shell, icons, faqData, breadcrumbData } = require('./layout');
+const { shell, icons, faqData, breadcrumbData, openNow } = require('./layout');
 const c = require('./content');
 
 const WA_GENERAL = whatsappLink('Hi Vednity, I would like to talk about my marketing.');
@@ -25,7 +25,7 @@ function checkMemo() {
   const ex = c.exampleCheck;
   return html`
 <div class="pad">
-  <figure class="memo memo--check" data-memo>
+  <figure class="memo memo--check memo--example" data-memo>
     <figcaption class="memo__head">
       <span class="memo__title">Website check</span>
       <span class="memo__site" data-memo-site>${ex.site}</span>
@@ -42,17 +42,39 @@ function checkMemo() {
 </div>`;
 }
 
-function checkForm({ id, label }) {
+function checkForm({ id, label, compare = false }) {
+  const field = html`<input class="field" id="${id}" name="url" type="text" inputmode="url" autocomplete="url" autocapitalize="none" spellcheck="false" placeholder="yourbusiness.com" required>`;
+  const button = html`<button class="btn btn--ink" type="submit" data-busy-label="Checking">Check my website</button>`;
   return html`
 <form class="checkform" action="/check" method="get" data-check-form novalidate>
   <label class="checkform__label" for="${id}">${label}</label>
+  ${compare ? html`${field}
+  <label class="checkform__label checkform__label--second" for="${id}-rival">A competitor's website <span class="formrow__optional">optional</span></label>
   <div class="checkform__row">
-    <input class="field" id="${id}" name="url" type="text" inputmode="url" autocomplete="url" autocapitalize="none" spellcheck="false" placeholder="yourbusiness.com" required>
-    <button class="btn btn--ink" type="submit" data-busy-label="Checking">Check my website</button>
-  </div>
+    <input class="field" id="${id}-rival" name="rival" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="theirbusiness.com">
+    ${button}
+  </div>` : html`<div class="checkform__row">
+    ${field}
+    ${button}
+  </div>`}
   <p class="checkform__status" data-check-status role="status"></p>
   <p class="checkform__hint">About 10 seconds. No sign-up. <a href="${WA_NO_SITE}" rel="noopener">No website yet? Tell us on WhatsApp.</a></p>
 </form>`;
+}
+
+/** What appears under the slip once a real check has finished. */
+function resultAfter({ auditHref, compareLink = false }) {
+  return html`
+<div class="result" data-memo-after hidden>
+  <p class="hero__after">Want a person to go through the rest? <a href="${auditHref}" data-audit-link>Ask for the full audit, free.</a></p>
+  <div class="result__actions">
+    <a class="btn btn--small btn--plain" href="https://wa.me/" target="_blank" rel="noopener" data-share-wa>Send on WhatsApp</a>
+    <button class="btn btn--small btn--plain" type="button" data-print-result>Print or save as PDF</button>
+    <button class="btn btn--small btn--plain" type="button" data-copy-link>Copy link</button>
+    ${compareLink ? html`<a class="btn btn--small btn--plain" href="/check" data-compare-link>Compare with a competitor</a>` : ''}
+  </div>
+  <p class="result__status" data-result-status role="status"></p>
+</div>`;
 }
 
 function leadForm({ heading, need = '', button = 'Send enquiry', compact = false, values = {} }) {
@@ -115,7 +137,10 @@ function closing({ title = 'Find out where your marketing money goes.' } = {}) {
   return html`
 <section class="sheet sheet--ink closing">
   <div class="wrap closing__grid">
-    <h2 class="title title--big">${title}</h2>
+    <div class="closing__head">
+      ${icons.seal}
+      <h2 class="title title--big">${title}</h2>
+    </div>
     <div class="closing__side">
       <p>Start with the free check. If it finds something worth fixing, a person will go through the rest with you.</p>
       <div class="btnrow">
@@ -123,6 +148,7 @@ function closing({ title = 'Find out where your marketing money goes.' } = {}) {
         <a class="btn btn--onink" href="${WA_GENERAL}" rel="noopener">WhatsApp us</a>
       </div>
       <p class="closing__reach"><a href="tel:${site.phoneLink}">${site.phoneDisplay}</a><br><a href="mailto:${site.email}">${site.email}</a></p>
+      ${openNow()}
     </div>
   </div>
 </section>`;
@@ -229,10 +255,16 @@ function home() {
       <p class="hindi hero__hindi" lang="hi">${c.hindi.hero}</p>
       <p class="lead">Vednity is a digital marketing agency in Lucknow. We run your search, ads, social media, video and website, and at the end of every month you get one page that says what was spent and what came back.</p>
       ${checkForm({ id: 'hero-url', label: 'Start with a free check of your website' })}
+      <ul class="assurances">
+        <li>The audit is free</li>
+        <li>Work runs month to month</li>
+        <li>Every account stays in your name</li>
+      </ul>
     </div>
     <div class="hero__memo">
+      <p class="printhead">Website check by Vednity. Run yours free at ${site.domain}/check</p>
       ${checkMemo()}
-      <p class="hero__after" data-memo-after hidden>Want a person to go through the rest? <a href="/contact?need=Full+audit" data-audit-link>Ask for the full audit, free.</a></p>
+      ${resultAfter({ auditHref: '/contact?need=Full+audit', compareLink: true })}
     </div>
   </div>
 </section>
@@ -294,7 +326,7 @@ ${statementSection()}
       <div><dt>Based in</dt><dd>${site.city}, ${site.region}</dd></div>
       <div><dt>We reply within</dt><dd>${cap(site.replyTime)}</dd></div>
       <div><dt>We speak</dt><dd>Hindi and English</dd></div>
-      <div><dt>Hours</dt><dd>${site.hours}</dd></div>
+      <div><dt>Hours</dt><dd>${site.hours}${openNow()}</dd></div>
     </dl>
   </div>
 </section>
@@ -340,7 +372,7 @@ function servicesIndex() {
     <p class="lead">${cap(inWords(c.services.length))} kinds of work. Each one has a job to do for your business and a line on your statement that shows whether it did it.</p>
   </div>
 </section>
-<section class="sheet sheet--flush">
+<div class="sheet sheet--flush">
   <div class="wrap">
     <table class="ratecard">
       <thead>
@@ -355,13 +387,22 @@ function servicesIndex() {
       </tbody>
     </table>
   </div>
-</section>
-<section class="sheet sheet--yellow">
-  <div class="wrap prose">
-    <h2 class="title">Not sure where to start?</h2>
-    <p>Start with whatever is closest to the sale. If people already search for what you sell, start with Google. If they do not know they want it yet, start with Instagram. If your website is slow or confusing, fix that before you pay for visitors.</p>
-    <p>The free audit tells you which of these is true for your business.</p>
-    <div class="btnrow">
+</div>
+<section class="sheet sheet--yellow" id="start">
+  <div class="wrap">
+    <header class="sheet__head">
+      <h2 class="title">Not sure where to start? Start from the problem.</h2>
+    </header>
+    <ul class="symptoms">
+      ${c.problems.map((item) => html`<li class="symptom">
+        <p class="symptom__said">“${item.said}”</p>
+        <div>
+          <h3 class="symptom__start"><a href="${item.href}">${item.start}</a></h3>
+          <p class="symptom__why">${item.why}</p>
+        </div>
+      </li>`)}
+    </ul>
+    <div class="btnrow btnrow--spaced">
       <a class="btn btn--ink" href="/check">Check my website</a>
       <a class="btn btn--plain" href="/contact?need=Full+audit">Ask for the full audit</a>
     </div>
@@ -467,14 +508,26 @@ function check() {
     <div class="hero__copy">
       <h1 class="display display--page">Check your website.</h1>
       <p class="hindi hero__hindi" lang="hi">${c.hindi.check}</p>
-      <p class="lead">Type your address. In about ten seconds you will see twelve things that decide whether your site brings enquiries or loses them.</p>
-      ${checkForm({ id: 'check-url', label: 'Your website address' })}
+      <p class="lead">Type your address. In about ten seconds you will see twelve things that decide whether your site brings enquiries or loses them. Add a competitor and you will see the two side by side.</p>
+      ${checkForm({ id: 'check-url', label: 'Your website address', compare: true })}
       <noscript><p class="notice">The check needs JavaScript. If it is switched off, message us on WhatsApp and a person will check your site instead.</p></noscript>
     </div>
     <div class="hero__memo">
+      <p class="printhead">Website check by Vednity. Run yours free at ${site.domain}/check</p>
       ${checkMemo()}
-      <p class="hero__after" data-memo-after hidden>Want a person to go through the rest? <a href="#audit" data-audit-link>Ask for the full audit, free.</a></p>
+      ${resultAfter({ auditHref: '#audit' })}
     </div>
+  </div>
+</section>
+<section class="sheet sheet--pink" data-versus hidden>
+  <div class="wrap">
+    <header class="sheet__head"><h2 class="title">You against them.</h2></header>
+    <table class="versus">
+      <thead><tr><th scope="col">Check</th><th scope="col"><span class="versus__who">Your website</span><span data-versus-you></span></th><th scope="col"><span class="versus__who">Their website</span><span data-versus-them></span></th></tr></thead>
+      <tbody data-versus-rows></tbody>
+      <tfoot><tr><th scope="row">Passed</th><td data-versus-you-total></td><td data-versus-them-total></td></tr></tfoot>
+    </table>
+    <p class="versus__verdict" data-versus-verdict></p>
   </div>
 </section>
 <section class="sheet" data-fixes hidden>
@@ -506,7 +559,7 @@ function check() {
   return shell({
     path: '/check',
     title: 'Free website check | Vednity',
-    description: 'Type your website address and see in ten seconds how it does on twelve things that decide whether it brings enquiries. Free, no sign-up.',
+    description: 'Type your website address and see in ten seconds how it does on twelve things that bring enquiries. Add a competitor to compare. Free, no sign-up.',
     body,
     data: [breadcrumbData([{ name: 'Home', path: '/' }, { name: 'Free website check', path: '/check' }])],
   });
@@ -523,11 +576,11 @@ function about() {
     <p class="lead">Vednity is a digital marketing team in Lucknow: strategists, designers, film-makers, developers and media buyers working as one. We started from a single belief, that marketing should be measurable.</p>
   </div>
 </section>
-<section class="sheet sheet--flush">
+<div class="sheet sheet--flush">
   <div class="wrap prose prose--wide">
     <p class="prose__big">So we work the way a careful shopkeeper keeps books. Before we spend, we check. While we spend, we count. At the end of the month we write it down and show you.</p>
   </div>
-</section>
+</div>
 <section class="sheet sheet--yellow">
   <div class="wrap">
     <header class="sheet__head"><h2 class="title">Three habits.</h2></header>
@@ -549,7 +602,7 @@ function about() {
       <div><dt>Based in</dt><dd>${site.city}, ${site.region} ${site.postalCode}</dd></div>
       <div><dt>We reply within</dt><dd>${cap(site.replyTime)}</dd></div>
       <div><dt>We speak</dt><dd>Hindi and English</dd></div>
-      <div><dt>Hours</dt><dd>${site.hours}</dd></div>
+      <div><dt>Hours</dt><dd>${site.hours}${openNow()}</dd></div>
     </dl>
   </div>
 </section>
@@ -586,20 +639,21 @@ function contact({ need = '', errors = null, values = null } = {}) {
     <p class="lead">WhatsApp is fastest. Whichever way you write, a person replies within ${site.replyTime}.</p>
   </div>
 </section>
-<section class="sheet sheet--flush">
+<div class="sheet sheet--flush">
   <div class="wrap contact">
     <div class="contact__ways">
       <a class="way" href="${WA_GENERAL}" rel="noopener"><span class="way__label">WhatsApp</span><span class="way__value">${site.phoneDisplay}</span></a>
       <a class="way" href="tel:${site.phoneLink}"><span class="way__label">Call</span><span class="way__value">${site.phoneDisplay}</span></a>
       <a class="way" href="mailto:${site.email}"><span class="way__label">Email</span><span class="way__value">${site.email}</span></a>
-      <div class="way way--static"><span class="way__label">Find us</span><span class="way__value">${site.city}, ${site.region} ${site.postalCode}</span><span class="way__extra">${site.hours}</span></div>
+      <div class="way way--static"><span class="way__label">Find us</span><span class="way__value">${site.city}, ${site.region} ${site.postalCode}</span><span class="way__extra">${site.hours}</span>${openNow()}</div>
+      <a class="way" href="/vednity.vcf" download="Vednity.vcf"><span class="way__label">Keep our number</span><span class="way__value">Save Vednity to your contacts</span></a>
     </div>
     <div class="contact__form">
       ${errors ? html`<p class="notice notice--error" role="alert">${Object.values(errors)[0]}</p>` : ''}
       ${leadForm({ heading: 'Or write to us here', need: chosen, values: values || {} })}
     </div>
   </div>
-</section>`;
+</div>`;
   return shell({
     path: '/contact',
     title: 'Contact Vednity | Lucknow',
@@ -626,47 +680,63 @@ function thanks() {
 
 /* ---------- Legal and errors ---------- */
 
-function legalPage({ path, heading, intro, sections, title, description }) {
+const slugify = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+function legalPage(slug) {
+  const doc = c.legal.pages.find((page) => page.slug === slug);
+  if (!doc) return null;
+  const sections = [...doc.sections, { title: 'Contact', contact: true }];
   const body = html`
 <section class="sheet pagehead">
   <div class="wrap">
-    <h1 class="display display--page">${heading}</h1>
-    <p class="lead">${intro}</p>
-  </div>
-</section>
-<section class="sheet sheet--flush">
-  <div class="wrap prose">
-    ${sections.map((section) => html`<h2 class="subtitle">${section.title}</h2>${section.body.map((para) => html`<p>${para}</p>`)}`)}
-    <h2 class="subtitle">Contact</h2>
-    <p>Vednity, ${site.city}, ${site.region} ${site.postalCode}, India. <a href="mailto:${site.email}">${site.email}</a>, <a href="tel:${site.phoneLink}">${site.phoneDisplay}</a>.</p>
+    <h1 class="display display--page">${doc.heading}</h1>
+    <p class="lead">${doc.intro}</p>
     <p class="smallprint">Last updated ${c.legal.updated}.</p>
   </div>
+</section>
+<div class="sheet sheet--flush">
+  <div class="wrap legal">
+    <nav class="legal__index" aria-label="On this page">
+      <p class="legal__label">On this page</p>
+      <ol>
+        ${sections.map((section) => html`<li><a href="#${slugify(section.title)}">${section.title}</a></li>`)}
+      </ol>
+    </nav>
+    <div class="legal__body">
+      ${sections.map((section) => html`
+      <section class="legal__section" id="${slugify(section.title)}">
+        <h2 class="subtitle">${section.title}</h2>
+        ${(section.body || []).map((para) => html`<p>${para}</p>`)}
+        ${section.list ? html`<ul class="ticks ticks--plain">${section.list.map((item) => html`<li>${item}</li>`)}</ul>` : ''}
+        ${(section.after || []).map((para) => html`<p>${para}</p>`)}
+        ${section.reset ? html`<p><button class="btn btn--plain btn--small" type="button" data-consent-reset>Clear my choice</button> <span class="legal__status" data-consent-reset-status role="status"></span></p>` : ''}
+        ${section.contact ? html`<p>Vednity, ${site.city}, ${site.region} ${site.postalCode}, India.<br>Email <a href="mailto:${site.email}">${site.email}</a><br>Phone and WhatsApp <a href="tel:${site.phoneLink}">${site.phoneDisplay}</a>, ${site.hours}.</p>` : ''}
+      </section>`)}
+    </div>
+  </div>
+</div>
+<section class="sheet">
+  <div class="wrap">
+    <header class="sheet__head"><h2 class="title">The other policies.</h2></header>
+    <ul class="others">
+      ${c.legal.pages.filter((page) => page.slug !== slug).map((page) => html`<li><a href="/${page.slug}"><span class="others__name">${page.nav}</span><span class="others__what">${page.intro}</span></a></li>`)}
+    </ul>
+  </div>
 </section>`;
-  return shell({ path, title, description, body });
+  return shell({
+    path: `/${doc.slug}`,
+    title: doc.metaTitle,
+    description: doc.metaDescription,
+    body,
+    data: [breadcrumbData([{ name: 'Home', path: '/' }, { name: doc.nav, path: `/${doc.slug}` }])],
+  });
 }
-
-const privacy = () => legalPage({
-  path: '/privacy',
-  heading: 'Privacy.',
-  intro: 'What this website collects, what we do with it, and how to have it removed.',
-  sections: c.legal.privacy,
-  title: 'Privacy | Vednity',
-  description: 'What the Vednity website collects, why, and how to ask for it to be removed.',
-});
-
-const terms = () => legalPage({
-  path: '/terms',
-  heading: 'Terms.',
-  intro: 'The short version: this website informs, the check is automated, and real work starts with a written agreement.',
-  sections: c.legal.terms,
-  title: 'Terms | Vednity',
-  description: 'Terms for using the Vednity website and its free website check.',
-});
 
 function notFound() {
   const body = html`
-<section class="sheet pagehead">
+<section class="sheet pagehead pagehead--lost">
   <div class="wrap">
+    ${icons.seal}
     <h1 class="display display--page">This page is not in our books.</h1>
     <p class="lead">The address may be old or mistyped. These are the pages people usually want.</p>
     <div class="btnrow">
@@ -695,9 +765,10 @@ function serverError() {
   return shell({ path: '/500', title: 'Something broke | Vednity', description: 'An error occurred.', body, noindex: true });
 }
 
-const sitemapPaths = () => ['/', '/services', ...c.services.map((s) => `/services/${s.slug}`), '/check', '/about', '/contact', '/privacy', '/terms'];
+const legalSlugs = () => c.legal.pages.map((page) => page.slug);
+const sitemapPaths = () => ['/', '/services', ...c.services.map((s) => `/services/${s.slug}`), '/check', '/about', '/contact', ...legalSlugs().map((slug) => `/${slug}`)];
 
 module.exports = {
-  home, servicesIndex, servicePage, check, about, contact, thanks, privacy, terms, notFound, serverError, sitemapPaths,
+  home, servicesIndex, servicePage, check, about, contact, thanks, legalPage, legalSlugs, notFound, serverError, sitemapPaths,
   STATEMENT_DEFAULTS,
 };

@@ -183,6 +183,38 @@ function request(base, method, pathname, body, headers = {}) {
       assert.ok(!/undefined|\[object Object\]|NaN/.test(res.text.replace(/<script[\s\S]*?<\/script>/g, '')), `stray value on ${p}`);
     }
   });
+  test('all five policies are published, linked and indexed', async () => {
+    const slugs = ['privacy', 'terms', 'refunds', 'cookies', 'disclaimer'];
+    assert.deepStrictEqual(pages.legalSlugs(), slugs);
+    const home = (await request(base, 'GET', '/')).text;
+    const sitemap = (await request(base, 'GET', '/sitemap.xml')).text;
+    for (const slug of slugs) {
+      const res = await request(base, 'GET', `/${slug}`);
+      assert.strictEqual(res.status, 200, slug);
+      assert.ok(res.text.includes('Last updated'), `date on ${slug}`);
+      assert.ok(res.text.includes('id="contact"'), `contact section on ${slug}`);
+      assert.ok(home.includes(`href="/${slug}"`), `footer link to ${slug}`);
+      assert.ok(sitemap.includes(`/${slug}</loc>`), `sitemap entry for ${slug}`);
+      // Every entry in the page's index points at a section that exists.
+      for (const [, id] of res.text.matchAll(/<li><a href="#([^"]+)">/g)) assert.ok(res.text.includes(`id="${id}"`), `${slug} #${id}`);
+    }
+    const refunds = (await request(base, 'GET', '/refunds')).text;
+    assert.ok(refunds.includes('Delivered work is not refundable.'));
+    assert.ok(refunds.includes('The advance is not refundable once work has started.'));
+    assert.strictEqual((await request(base, 'GET', '/refund-policy')).headers.location, '/refunds');
+  });
+  test('contact card, security contact and the comparison form', async () => {
+    const card = await request(base, 'GET', '/vednity.vcf');
+    assert.strictEqual(card.status, 200);
+    assert.ok(/^text\/vcard/.test(card.headers['content-type']));
+    assert.ok(card.text.startsWith('BEGIN:VCARD\r\n') && card.text.includes('TEL;TYPE=CELL,VOICE:+91'));
+    const security = await request(base, 'GET', '/.well-known/security.txt');
+    assert.ok(/^Contact: mailto:/m.test(security.text) && /^Expires: \d{4}-/m.test(security.text));
+    const check = (await request(base, 'GET', '/check')).text;
+    assert.ok(check.includes('name="rival"') && check.includes('data-versus-rows'));
+    assert.ok(!(await request(base, 'GET', '/')).text.includes('name="rival"'));
+    assert.ok((await request(base, 'GET', '/services')).text.includes('The phone does not ring.'));
+  });
   test('security headers, redirects and 404s', async () => {
     const home = await request(base, 'GET', '/');
     assert.ok(/default-src 'self'/.test(home.headers['content-security-policy']));

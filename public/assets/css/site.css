@@ -88,7 +88,10 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   overflow-x: hidden;
+  overflow-x: clip;
 }
+p { text-wrap: pretty; }
+[id] { scroll-margin-top: 6rem; }
 h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; }
 ul, ol { padding: 0; }
 img, svg { max-width: 100%; display: block; }
@@ -167,7 +170,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .masthead__cta { padding: 0.5rem 0.85rem; font-size: 0.95rem; }
 .masthead__cta .icon { width: 1.15rem; height: 1.15rem; }
 @media (min-width: 800px) {
-  .masthead__row { flex-wrap: nowrap; padding-block: 1rem; }
+  .masthead { position: sticky; top: 0; z-index: 20; }
+  .masthead__row { flex-wrap: nowrap; padding-block: 0.85rem; }
   .nav { order: 0; flex: 0 1 auto; margin-inline: auto 0; padding-inline: 0; border-top: 0; overflow: visible; }
   .nav__list { gap: 2.1rem; padding-top: 0; }
 }
@@ -238,6 +242,35 @@ textarea.field { resize: vertical; min-height: 6.5rem; }
 .checkform__hint { margin-top: 0.7rem; font-size: 0.93rem; color: var(--ink-soft); }
 .checkform__hint a { color: var(--ink); font-weight: 600; }
 @media (min-width: 520px) { .checkform__row { grid-template-columns: 1fr auto; } }
+.checkform__label--second { margin-top: 0.95rem; }
+.checkform__label .formrow__optional { font-weight: 400; color: var(--ink-soft); }
+
+/* ---------- Under the slip, once a real check has run ---------- */
+.result { display: grid; gap: 0.85rem; margin-top: 1.75rem; }
+.result .hero__after { margin-top: 0; }
+.result__actions { display: flex; flex-wrap: wrap; gap: 0.55rem; }
+.result__status { font-size: 0.93rem; font-weight: 600; overflow-wrap: anywhere; }
+.result__status:empty { display: none; }
+.printhead { display: none; }
+
+/* ---------- Opening hours, live ---------- */
+.hours { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.3rem; font-size: 0.98rem; font-weight: 700; line-height: 1.3; }
+.hours::before { content: ""; flex: none; width: 0.68rem; height: 0.68rem; border: 2px solid currentColor; }
+.hours--open::before { background: var(--yellow); }
+.sheet--ink .hours--open::before { border-color: var(--yellow); }
+
+/* ---------- Three plain promises under the hero form ---------- */
+.assurances { list-style: none; display: grid; max-width: 34rem; margin-top: 0.4rem; border-top: 1px solid var(--hair); }
+.assurances li { position: relative; padding: 0.55rem 0 0.5rem 1.9rem; border-bottom: 1px solid var(--hair); font-weight: 600; font-size: 0.98rem; }
+.assurances li::before {
+  content: ""; position: absolute; left: 0.1rem; top: 0.62rem; width: 1.2rem; height: 1.2rem;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3.5 13.2c2 1.6 3.6 3.6 4.9 6C11 13 15.2 8 20.8 3.6' fill='none' stroke='%23c41c29' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+@media (min-width: 1000px) {
+  .assurances { max-width: none; grid-auto-flow: column; justify-content: start; column-gap: 1.7rem; border-top: 0; }
+  .assurances li { padding-block: 0.15rem; border-bottom: 0; white-space: nowrap; }
+  .assurances li::before { top: 0.22rem; }
+}
 
 /* ---------- The pad: three sheets, white on top ---------- */
 .pad { position: relative; margin: 0.5rem 0.9rem 1.2rem 0.4rem; }
@@ -294,6 +327,31 @@ textarea.field { resize: vertical; min-height: 6.5rem; }
 .memo__row--new { animation: inked 0.3s ease-out both; }
 @keyframes inked { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
 
+/* The example slip fills itself in once, the way a form is written: left to right, line by line. */
+.memo--example .memo__value, .memo--example .memo__note { animation: write 0.42s linear both; }
+.memo--example .memo__mark, .memo--example .memo__total strong { animation: pop 0.22s ease-out both; }
+.memo--example .memo__row:nth-child(1) .memo__value { animation-delay: 0.35s; }
+.memo--example .memo__row:nth-child(2) .memo__value { animation-delay: 0.55s; }
+.memo--example .memo__row:nth-child(3) .memo__value { animation-delay: 0.75s; }
+.memo--example .memo__row:nth-child(4) .memo__value { animation-delay: 0.95s; }
+.memo--example .memo__row:nth-child(5) .memo__value { animation-delay: 1.15s; }
+.memo--example .memo__row:nth-child(6) .memo__value { animation-delay: 1.35s; }
+.memo--example .memo__row:nth-child(7) .memo__value { animation-delay: 1.55s; }
+.memo--example .memo__row:nth-child(1) .memo__mark { animation-delay: 0.7s; }
+.memo--example .memo__row:nth-child(2) .memo__mark { animation-delay: 0.9s; }
+.memo--example .memo__row:nth-child(3) .memo__mark { animation-delay: 1.1s; }
+.memo--example .memo__row:nth-child(4) .memo__mark { animation-delay: 1.3s; }
+.memo--example .memo__row:nth-child(5) .memo__mark { animation-delay: 1.5s; }
+.memo--example .memo__row:nth-child(6) .memo__mark { animation-delay: 1.7s; }
+.memo--example .memo__row:nth-child(7) .memo__mark { animation-delay: 1.9s; }
+.memo--example .memo__total strong { animation-delay: 2.15s; }
+.memo--example .memo__note { animation-duration: 0.75s; animation-delay: 2.4s; }
+.memo--example .stamp { animation: thump 0.32s cubic-bezier(0.2, 1.5, 0.4, 1) 3.2s both; }
+@keyframes write { from { clip-path: inset(-10% 100% -10% 0); } to { clip-path: inset(-10% -5% -10% 0); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.5); } to { opacity: 1; transform: none; } }
+.is-fresh { animation: fresh 0.6s ease-out; }
+@keyframes fresh { from { background-color: var(--yellow); } to { background-color: transparent; } }
+
 /* ---------- Rate card ---------- */
 .ratecard { width: 100%; border-collapse: collapse; text-align: left; }
 .ratecard thead th { padding: 0 1.5rem 0.7rem 0; border-bottom: var(--rule); font-weight: 600; font-size: 0.95rem; color: var(--ink-soft); }
@@ -331,16 +389,17 @@ textarea.field { resize: vertical; min-height: 6.5rem; }
   .statement { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: 4.5rem; align-items: start; }
 }
 
-/* ---------- Steps ---------- */
+/* ---------- Steps: one ruled line with a marker where each step begins ---------- */
 .steps { list-style: none; display: grid; }
-.step { padding: 1.4rem 0 1.5rem; border-top: var(--rule); }
+.step { position: relative; padding: 1.6rem 0 1.5rem; border-top: var(--rule); }
+.step::before { content: ""; position: absolute; left: 0; top: -9px; width: 16px; height: 16px; background: var(--paper); border: 2px solid var(--ink); }
 .step__when { font-weight: 800; font-stretch: 75%; font-size: 2.3rem; line-height: 1; }
 .step__title { margin-top: 0.7rem; font-weight: 800; font-size: 1.3rem; line-height: 1.15; }
 .step__text { margin-top: 0.5rem; max-width: 30rem; }
 @media (min-width: 900px) {
-  .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 2rem; }
-  .steps--three { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 3rem; }
-  .step { padding-bottom: 0; }
+  .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .steps--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .step { padding-right: 2.2rem; padding-bottom: 0; }
   .step__when { font-size: 2.6rem; }
 }
 
@@ -367,7 +426,7 @@ textarea.field { resize: vertical; min-height: 6.5rem; }
 /* ---------- Questions, with the rate card beside them ---------- */
 .asked { display: grid; gap: 3rem; }
 .asked__card { align-self: start; }
-@media (min-width: 940px) { .asked { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); column-gap: 5rem; } .asked__card { position: sticky; top: 2rem; margin-top: 0.4rem; } }
+@media (min-width: 940px) { .asked { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); column-gap: 5rem; } .asked__card { position: sticky; top: 7rem; margin-top: 0.4rem; } }
 
 /* ---------- Questions ---------- */
 .faq { max-width: 54rem; border-top: var(--rule); }
@@ -381,6 +440,9 @@ textarea.field { resize: vertical; min-height: 6.5rem; }
 
 /* ---------- Closing ---------- */
 .closing__grid { display: grid; gap: 2rem; }
+.closing__head { display: grid; justify-items: start; }
+.seal { width: clamp(6.5rem, 15vw, 9.5rem); height: auto; margin: 0 0 1.7rem -0.3rem; color: var(--yellow); transform: rotate(-11deg); }
+.seal__text { font-family: var(--sans); font-weight: 800; font-stretch: 75%; font-size: 14.5px; fill: currentColor; }
 .closing__side { display: grid; gap: 1.4rem; align-content: start; font-size: 1.15rem; }
 .closing__side p { max-width: 28rem; }
 .closing__reach { font-weight: 700; font-size: 1.25rem; line-height: 1.6; }
@@ -397,7 +459,9 @@ textarea.field { resize: vertical; min-height: 6.5rem; }
 .colophon__list a { text-decoration: none; }
 .colophon__list a:hover { text-decoration: underline; }
 .colophon__small { font-size: 0.88rem; color: var(--ink-soft); max-width: 44rem; }
-@media (min-width: 700px) { .colophon__cols { grid-template-columns: repeat(3, minmax(0, 1fr)); } .colophon { padding-bottom: 3rem; } }
+@media (min-width: 620px) { .colophon__cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1000px) { .colophon__cols { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 800px) { .colophon { padding-bottom: 3rem; } }
 
 /* ---------- Floating WhatsApp ---------- */
 .wa-float {
@@ -416,6 +480,7 @@ textarea.field { resize: vertical; min-height: 6.5rem; }
 .pagehead .wrap { display: grid; gap: 1.1rem; justify-items: start; }
 .pagehead .hindi { font-size: clamp(1.3rem, 3vw, 2rem); }
 .pagehead .btnrow { margin-top: 0.8rem; }
+.pagehead--lost .seal { color: var(--red); margin-bottom: 0.4rem; }
 .crumbs { font-weight: 600; font-size: 0.95rem; color: var(--ink-soft); }
 .crumbs a { color: var(--ink); }
 
@@ -441,7 +506,7 @@ textarea.field { resize: vertical; min-height: 6.5rem; }
 .ticks--plain li::before { background: var(--ink); width: 0.8rem; height: 2px; top: 0.72em; left: 0.2rem; }
 @media (min-width: 940px) {
   .service { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); column-gap: 5rem; align-items: start; }
-  .service__side { position: sticky; top: 2rem; }
+  .service__side { position: sticky; top: 7rem; }
 }
 
 .others { list-style: none; display: grid; border-top: var(--rule); }
@@ -450,6 +515,14 @@ textarea.field { resize: vertical; min-height: 6.5rem; }
 .others__name { font-weight: 800; font-stretch: 112%; font-size: 1.45rem; line-height: 1.1; }
 .others__what { font-size: 0.98rem; }
 @media (min-width: 760px) { .others a { grid-template-columns: 14rem 1fr; align-items: baseline; gap: 2rem; } }
+
+/* ---------- Start from the problem: the owner's words by hand, our answer in print ---------- */
+.symptoms { list-style: none; border-top: var(--rule); }
+.symptom { display: grid; gap: 0.6rem 3.5rem; padding: 1.25rem 0 1.3rem; border-bottom: 1px solid var(--ink); }
+.symptom__said { font: 400 1.6rem/1.2 var(--hand); }
+.symptom__start { font-weight: 800; font-size: 1.3rem; line-height: 1.15; }
+.symptom__why { margin-top: 0.35rem; max-width: 34rem; }
+@media (min-width: 820px) { .symptom { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: baseline; } }
 
 .glossary { display: grid; gap: 0 3rem; border-top: var(--rule); }
 .glossary div { padding: 1rem 0 0.95rem; border-bottom: 1px solid var(--ink); }
@@ -464,6 +537,34 @@ textarea.field { resize: vertical; min-height: 6.5rem; }
 .fixes__what { font-weight: 800; font-size: 1.2rem; }
 .fixes__what span { margin-left: 0.6rem; font: 400 1.25rem/1 var(--hand); color: var(--red); }
 .fixes__how { grid-column: 2; }
+.fixes__rival { grid-column: 2; margin-top: 0.15rem; font: 400 1.2rem/1.25 var(--hand); color: var(--red); }
+
+/* ---------- Two sites, line by line ---------- */
+.versus { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; }
+.versus thead th { padding: 0 1rem 0.65rem 0; border-bottom: var(--rule); vertical-align: bottom; font: 700 1.4rem/1.1 var(--hand); overflow-wrap: anywhere; }
+.versus thead th:first-child { width: 36%; padding-left: 0.5rem; font: 600 0.95rem/1.2 var(--sans); color: var(--ink-soft); }
+.versus__who { display: block; margin-bottom: 0.3rem; font: 600 0.95rem/1.2 var(--sans); color: var(--ink-soft); }
+.versus tbody tr { border-bottom: 1px solid var(--ink); }
+.versus tbody th { padding: 0.72rem 1rem 0.62rem 0.5rem; font-weight: 600; line-height: 1.25; }
+.versus__cell { padding: 0.5rem 1rem 0.4rem 0; }
+.versus__cell .mark { display: inline-block; vertical-align: middle; }
+.versus__value { margin-right: 0.55rem; font: 400 1.25rem/1.1 var(--hand); vertical-align: middle; }
+.versus__cell--fail .versus__value { color: var(--red); }
+.versus__row--behind { background: var(--yellow); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.versus tfoot th { padding: 1rem 1rem 0 0.5rem; font-weight: 800; }
+.versus tfoot td { padding: 1rem 1rem 0 0; font: 700 1.65rem/1 var(--hand); color: var(--red); }
+.versus__verdict { margin-top: 1.6rem; max-width: 42rem; font: 400 1.5rem/1.3 var(--hand); color: var(--red); transform: rotate(-1deg); transform-origin: left center; }
+@media (max-width: 699px) {
+  .versus thead th { font-size: 1.05rem; padding-right: 0.5rem; }
+  .versus thead th:first-child { width: 48%; padding-left: 0.3rem; }
+  .versus tbody th { padding-left: 0.3rem; padding-right: 0.5rem; font-size: 0.98rem; }
+  .versus__value { display: none; }
+  .versus__who { font-size: 0.85rem; }
+  .versus tfoot td { font-size: 1.3rem; white-space: nowrap; }
+  .versus tfoot th { padding-left: 0.3rem; }
+  .versus__verdict { font-size: 1.3rem; }
+}
+
 .alert { margin-bottom: 1.5rem; padding: 0.9rem 1.1rem; border: 2px solid var(--red); background: #fff; font-weight: 600; max-width: 56rem; }
 
 .audit { display: grid; gap: 3rem; }
@@ -479,6 +580,27 @@ a.way:hover { background: var(--yellow); }
 .way__value { font-weight: 800; font-stretch: 108%; font-size: clamp(1.3rem, 2.6vw, 1.7rem); line-height: 1.15; overflow-wrap: anywhere; }
 .way__extra { font-size: 0.98rem; }
 @media (min-width: 940px) { .contact { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: 5rem; } }
+
+/* ---------- Legal pages: numbered sections with an index beside them ---------- */
+.legal { display: grid; gap: 2.5rem; padding-bottom: clamp(3.5rem, 8vw, 6.5rem); }
+.legal__label { margin-bottom: 0.6rem; font-size: 0.92rem; font-weight: 600; color: var(--ink-soft); }
+.legal__index ol { list-style: none; counter-reset: idx; display: grid; gap: 0.2rem; padding-top: 0.8rem; border-top: var(--rule); }
+.legal__index li { counter-increment: idx; }
+.legal__index a { display: grid; grid-template-columns: 1.9rem 1fr; padding: 0.14rem 0; font-weight: 600; font-size: 0.98rem; line-height: 1.35; text-decoration: none; }
+.legal__index a::before { content: counter(idx); font-weight: 800; font-stretch: 75%; font-size: 1.1rem; }
+.legal__index a:hover { text-decoration: underline; }
+.legal__body { counter-reset: sec; max-width: 44rem; }
+.legal__section { counter-increment: sec; padding: 1.5rem 0 2.1rem; border-top: var(--rule); }
+.legal__section .subtitle { display: grid; grid-template-columns: 2.7rem 1fr; }
+.legal__section .subtitle::before { content: counter(sec); font-stretch: 75%; }
+.legal__section p, .legal__section .ticks { margin-top: 0.9rem; margin-left: 2.7rem; font-size: 1.06rem; }
+.legal__section .ticks li { font-size: 1.06rem; }
+.legal__status { margin-left: 0.6rem; font-weight: 600; }
+@media (max-width: 599px) { .legal__section p, .legal__section .ticks { margin-left: 0; } }
+@media (min-width: 940px) {
+  .legal { grid-template-columns: minmax(0, 3fr) minmax(0, 8fr); column-gap: 4.5rem; align-items: start; }
+  .legal__index { position: sticky; top: 6.5rem; }
+}
 
 /* ---------- Enquiry form ---------- */
 .leadform { border-top: var(--rule); padding-top: 1.3rem; }
@@ -520,7 +642,20 @@ a.way:hover { background: var(--yellow); }
 }
 
 @media print {
-  .masthead__cta, .nav, .wa-float, .consent, .checkform, .closing { display: none !important; }
+  .masthead { position: static; }
+  .masthead__cta, .nav, .wa-float, .consent, .checkform, .closing, .result, .assurances, .legal__index { display: none !important; }
   .sheet { padding-block: 1.5rem; break-inside: avoid; }
+  .legal__section { break-inside: avoid; }
   body { font-size: 11pt; }
+  .memo--example * { animation: none !important; }
+
+  /* Printing a check result: the slip, the comparison and the fix list, nothing else. */
+  .print-result main > section:not(.hero):not([data-fixes]):not([data-versus]), .print-result .hero__copy, .print-result .colophon { display: none !important; }
+  .print-result .hero { padding-block: 1rem; }
+  .print-result .hero__grid { display: block; }
+  .print-result .hero__memo { margin: 0; max-width: 30rem; }
+  .print-result .pad { margin: 0; }
+  .print-result .pad::before, .print-result .pad::after { display: none; }
+  .print-result .pad > .memo { transform: none; }
+  .print-result .printhead { display: block; margin-bottom: 1rem; font-weight: 700; }
 }

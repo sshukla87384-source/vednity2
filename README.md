@@ -44,6 +44,8 @@ Almost everything is in `src/content.js` and `src/config.js`.
 | Rate card lines | `costLines` in `src/content.js` |
 | The founder note | `founderNote` in `src/content.js` |
 | Hindi lines | `hindi` in `src/content.js`, then run `tools/subset-hindi.py` (see the top of that file) |
+| Privacy, terms, refunds, cookies, disclaimer | `legal.pages` in `src/content.js` (change `legal.updated` when you do). Adding an entry there adds the page, its footer link and its sitemap line |
+| "Start from the problem" on the services page | `problems` in `src/content.js` |
 
 Restart the app after editing. On Hostinger a new deploy does that for you.
 
@@ -95,6 +97,14 @@ Deploy from this repository (hPanel > Websites > Manage > Git, or the Hostinger 
 - the address the socket really connects to is checked against private and reserved ranges, on every redirect hop;
 - 9 second timeout, 2 MB cap, 5 redirects at most;
 - 8 checks per visitor per 10 minutes, 40 a minute overall.
+
+On `/check` a visitor can add a second address. The page then runs two checks and shows them line by line, with the lines where the other site does better marked. `/check?url=a.com&rival=b.com` runs the same comparison for whoever opens the link, which is how the "Copy link" and "Send on WhatsApp" buttons share a result. "Print or save as PDF" prints only the slip, the comparison and the fix list.
+
+## Small things worth knowing
+
+- The policies are drafts written in plain language. Have a lawyer read them before relying on them.
+- "Open now" lines are worked out in the browser from `openDays`, `opens` and `closes` in `src/config.js`, always in India time.
+- `/vednity.vcf` is a contact card built from `src/config.js`. `/.well-known/security.txt` gives the security contact.
 
 ## Design notes
 

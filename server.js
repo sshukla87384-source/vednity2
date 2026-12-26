@@ -140,11 +140,15 @@ app.get('/check', (req, res) => sendPage(res, page('/check', pages.check)));
 app.get('/about', (req, res) => sendPage(res, page('/about', pages.about)));
 app.get('/contact', (req, res) => sendPage(res, page('/contact', pages.contact)));
 app.get('/thanks', (req, res) => sendPage(res, page('/thanks', pages.thanks)));
-app.get('/privacy', (req, res) => sendPage(res, page('/privacy', pages.privacy)));
-app.get('/terms', (req, res) => sendPage(res, page('/terms', pages.terms)));
+for (const slug of pages.legalSlugs()) {
+  app.get(`/${slug}`, (req, res) => sendPage(res, page(`/${slug}`, () => pages.legalPage(slug))));
+}
 
 // Addresses from the previous site.
-const moved = { '/index.html': '/', '/privacy.html': '/privacy', '/terms.html': '/terms', '/404.html': '/' };
+const moved = {
+  '/index.html': '/', '/privacy.html': '/privacy', '/terms.html': '/terms', '/404.html': '/',
+  '/privacy-policy': '/privacy', '/terms-and-conditions': '/terms', '/refund-policy': '/refunds', '/cookie-policy': '/cookies',
+};
 app.get(Object.keys(moved), (req, res) => res.redirect(301, moved[req.path]));
 
 app.get('/robots.txt', (req, res) => {
@@ -176,6 +180,23 @@ app.get('/site.webmanifest', (req, res) => {
 });
 
 // Also reports how the hosting layer describes the connection, which is what the HTTPS redirect relies on.
+// A contact card, so a visitor can keep the number in their phone.
+app.get('/vednity.vcf', (req, res) => {
+  const card = [
+    'BEGIN:VCARD', 'VERSION:3.0', `FN:${site.name}`, `ORG:${site.name}`, 'TITLE:Digital marketing agency',
+    `TEL;TYPE=CELL,VOICE:${site.phoneLink}`, `EMAIL;TYPE=WORK:${site.email}`, `URL:${site.origin}`,
+    `ADR;TYPE=WORK:;;;${site.city};${site.region};${site.postalCode};India`,
+    `NOTE:${site.hours.replace(/,/g, '\\,')}`, 'END:VCARD', '',
+  ].join('\r\n');
+  res.type('text/vcard').set({ 'Content-Disposition': 'attachment; filename="Vednity.vcf"', 'Cache-Control': 'public, max-age=86400' }).send(card);
+});
+
+app.get('/.well-known/security.txt', (req, res) => {
+  const expires = new Date(startedAt.getTime() + 300 * 24 * 3600 * 1000).toISOString();
+  res.type('text/plain').set('Cache-Control', 'public, max-age=86400')
+    .send(`Contact: mailto:${site.email}\nExpires: ${expires}\nPreferred-Languages: en, hi\nCanonical: ${site.origin}/.well-known/security.txt\n`);
+});
+
 const health = (req, res) => res.set('Cache-Control', 'no-store').json({
   ok: true,
   uptime: Math.round(process.uptime()),
@@ -269,8 +290,9 @@ try {
   pages.sitemapPaths().forEach((p) => {
     if (p.startsWith('/services/')) page(p, () => pages.servicePage(p.split('/')[2]));
   });
-  [['/', pages.home], ['/services', pages.servicesIndex], ['/check', pages.check], ['/about', pages.about], ['/contact', pages.contact], ['/privacy', pages.privacy], ['/terms', pages.terms], ['404', pages.notFound]]
+  [['/', pages.home], ['/services', pages.servicesIndex], ['/check', pages.check], ['/about', pages.about], ['/contact', pages.contact], ['404', pages.notFound]]
     .forEach(([key, render]) => page(key, render));
+  pages.legalSlugs().forEach((slug) => page(`/${slug}`, () => pages.legalPage(slug)));
 } catch (err) {
   console.error('[server] a page failed to render at start-up:', err);
 }
