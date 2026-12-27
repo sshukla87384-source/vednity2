@@ -35,21 +35,24 @@ function pair() {
 /** The DNS record that belongs to our key. */
 const record = () => ({ name: `${pair().selector}._domainkey`, type: 'TXT', value: `v=DKIM1; k=rsa; p=${pair().publicKey}` });
 
-const seen = { at: 0, found: false };
-/** Is the record in DNS? A yes is remembered for six hours, a no for two minutes. */
-async function published() {
-  if (Date.now() - seen.at < (seen.found ? 6 * 3600 * 1000 : 120 * 1000)) return seen.found;
+const seen = { at: 0, state: 'unsure' };
+/** Asks DNS for the record: 'yes', 'no', or 'unsure' when no answer came. A yes is remembered for six hours, the rest for two minutes. */
+async function look() {
+  if (Date.now() - seen.at < (seen.state === 'yes' ? 6 * 3600 * 1000 : 120 * 1000)) return seen.state;
   let timer;
   try {
-    const late = new Promise((resolve) => { timer = setTimeout(resolve, 4000, []); });
+    const late = new Promise((resolve) => { timer = setTimeout(resolve, 4000, null); });
     const texts = await Promise.race([dns.resolveTxt(`${record().name}.${site.domain}`), late]);
-    seen.found = texts.some((parts) => parts.join('').replace(/\s/g, '').includes(`p=${pair().publicKey}`));
-  } catch { seen.found = false; } finally { clearTimeout(timer); }
+    if (!texts) seen.state = 'unsure';
+    else seen.state = texts.some((parts) => parts.join('').replace(/\s/g, '').includes(`p=${pair().publicKey}`)) ? 'yes' : 'no';
+  } catch (err) { seen.state = ['ENOTFOUND', 'ENODATA'].includes(err.code) ? 'no' : 'unsure'; } finally { clearTimeout(timer); }
   seen.at = Date.now();
-  return seen.found;
+  return seen.state;
 }
+/** Is the record in DNS? */
+const published = async () => await look() === 'yes';
 
-/** What nodemailer needs to sign, or null while the record is missing: a signature nobody can check does harm. */
-const signer = async () => (await published() ? { domainName: site.domain, keySelector: pair().selector, privateKey: pair().privateKey } : null);
+/** What nodemailer needs to sign, or null while DNS says there is no record: a signature nobody can check does harm. */
+const signer = async () => (await look() === 'no' ? null : { domainName: site.domain, keySelector: pair().selector, privateKey: pair().privateKey });
 
 module.exports = { record, published, signer };
