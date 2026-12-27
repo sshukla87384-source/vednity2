@@ -24,10 +24,8 @@ function hidePreview(req, res, next) {
 
 /** /services/ goes to /services. */
 function noTrailingSlash(req, res, next) {
-  const full = req.originalUrl.split('?')[0];
-  if ((req.method === 'GET' || req.method === 'HEAD') && full.length > 1 && full.endsWith('/')) {
-    // One slash at the start, however many were typed: two would name another website.
-    return res.redirect(301, `/${full.replace(/^\/+|\/+$/g, '')}${req.originalUrl.slice(full.length)}`);
+  if ((req.method === 'GET' || req.method === 'HEAD') && req.path.length > 1 && req.path.endsWith('/')) {
+    return res.redirect(301, req.path.replace(/\/+$/, '') + req.originalUrl.slice(req.path.length));
   }
   return next();
 }
@@ -61,7 +59,7 @@ const headersFor = (ga4, metaPixel) => {
 };
 const made = new Map();
 function headers(req, res, next) {
-  const { ga4, metaPixel } = /^\/(admin|account)(\/|$)/.test(req.originalUrl.split('?')[0]) ? {} : settings.analytics;
+  const { ga4, metaPixel } = /^\/(admin|account)(\/|$)/.test(req.path) ? {} : settings.analytics;
   const key = `${Boolean(ga4)} ${Boolean(metaPixel)}`;
   if (!made.has(key)) made.set(key, headersFor(Boolean(ga4), Boolean(metaPixel)));
   return made.get(key)(req, res, next);

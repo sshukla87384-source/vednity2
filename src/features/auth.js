@@ -3,19 +3,13 @@
  * Who may open the admin. One owner, one email address and one password.
  *
  * The password is chosen in the browser with a one-time setup key (ADMIN_SETUP_KEY in the hosting
- * panel), so nobody else ever sees it. A forgotten password is replaced through a link sent to the
- * owner's email, or with a new setup key.
+ * panel), so nobody else ever sees it. A forgotten password is replaced with a code sent to the owner's
+ * email (see codes.js), or with a new setup key.
  *
- * On a device that has not signed in before, or after wrong tries, the right password is not enough: a code
- * goes to the owner's email first (codes.js). A setup key or an emailed link opens the admin without one.
- *
- * admin.json           { email, password, usedKeys, secret, sessions, reset }
+ * admin.json           { email, password, usedKeys, secret, sessions }
  * admin-attempts.json  recent wrong passwords
  */
-const { site, settings } = require('../config');
-const activity = require('./activity');
-const codes = require('./codes');
-const mail = require('./mail');
+const { settings } = require('../config');
 const store = require('./store');
 const cred = require('./credentials');
 const guesses = require('./guesses');
@@ -74,15 +68,15 @@ function setupState() {
 
 const about = (address) => ['vednity', 'satyam', address.split('@')[0]];
 
-/** Chooses the password with a key: the setup key from the hosting panel, or the code from a reset email. */
-async function choose({ by, key, password = '', again = '', ip, agent, stay = true }) {
-  const valid = () => (by === 'setup' ? setupState().ready : Boolean(read().reset && read().reset.until > Date.now()));
-  const fits = () => (by === 'setup' ? same(String(key || '').trim(), settings.adminSetup.key) : cred.opens(read().reset, key));
+/** Chooses the password: with the setup key from the hosting panel, or `proven` by a code from the owner's email. */
+async function choose({ by, key, proven = false, password = '', again = '', ip, agent, stay = true }) {
+  const valid = () => (by === 'setup' ? setupState().ready : proven);
+  const fits = () => (by === 'setup' ? same(String(key || '').trim(), settings.adminSetup.key) : proven);
   if (!valid()) return { ok: false, closed: true };
   const who = `${by} ${sha(ip).slice(0, 16)}`;
   const gate = guard.allow(who);
   if (!gate.ok) return tooMany(gate);
-  if (!fits()) return { ok: false, field: 'key', message: by === 'setup' ? 'That setup key is not right. Open the link again, or copy the key once more.' : 'That code is not right. Open the link in the newest email.' };
+  if (!fits()) return { ok: false, field: 'key', message: 'That setup key is not right. Open the link again, or copy the key once more.' };
   const weak = cred.weakness(String(password), String(again), about(email()));
   if (weak) { guard.forgive(who); return { ok: false, field: 'password', message: weak }; }
   const kept = await cred.hashPassword(String(password));
@@ -91,22 +85,13 @@ async function choose({ by, key, password = '', again = '', ip, agent, stay = tr
   const state = read();
   guard.clear();
   // A new password signs every other device out.
-  return open({ ...state, password: kept, reset: null, usedKeys: by === 'setup' ? [...state.usedKeys, sha(settings.adminSetup.key)].slice(-20) : state.usedKeys, secret: cred.random(), sessions: [] }, agent, stay);
+  return open({ ...state, password: kept, usedKeys: by === 'setup' ? [...state.usedKeys, sha(settings.adminSetup.key)].slice(-20) : state.usedKeys, secret: cred.random(), sessions: [] }, agent, stay);
 }
 const setup = (body) => choose({ ...body, by: 'setup' });
 const reset = (body) => choose({ ...body, by: 'reset' });
 
-/** Makes a link for a forgotten password. Returns nothing when the address is not the owner's; the page never tells. */
-function forgot(typed) {
-  const state = read();
-  const hour = 3600 * 1000;
-  const asked = (state.asked || []).filter((t) => Date.now() - t < hour);
-  if (!state.password || !same(tidy(typed), state.email || settings.adminEmail) || asked.length >= 4) return null;
-  const { code, kept } = cred.ticket(30);
-  write({ ...state, reset: kept, asked: [...asked, Date.now()] });
-  return { code, to: state.email || settings.adminEmail };
-}
-const resetReady = () => { const { reset: kept } = read(); return Boolean(kept && kept.until > Date.now()); };
+/** Is this the owner's address, with a password that can be replaced? The page never tells. */
+const isOwner = (typed) => { const state = read(); return Boolean(state.password) && same(tidy(typed), state.email || settings.adminEmail); };
 
 async function signIn({ email: typed, password, ip, agent, device, stay = true }) {
   const state = read();
@@ -118,18 +103,11 @@ async function signIn({ email: typed, password, ip, agent, device, stay = true }
   const rightPassword = await cred.matches(password, state.password);
   if (!same(tidy(typed), state.email || settings.adminEmail) || !rightPassword) return wrong(gate);
   guard.forgive(who);
-  if ((!known || activity.wrongLately() >= 3) && mail.ready()) return codes.ask({ kind: 'owner', to: email(), name: site.founder, device: activity.device(agent), ip, data: { stay: Boolean(stay), lock: sha(state.password.hash) } });
-  return open(read(), agent, stay);
+  // The password alone is not enough on a device the admin has not seen, or after several wrong tries.
+  return !known || gate.left <= 1 ? { ok: true, unproven: true } : open(read(), agent, stay);
 }
-const KINDS = ['owner'];
-/** The code came back. */
-function finish(ticket, typed, { agent }) {
-  const done = codes.check(ticket, typed, KINDS);
-  if (!done.ok) return done;
-  const state = read();
-  if (!state.password || sha(state.password.hash) !== done.data.lock) return { ok: false, gone: true, message: 'The password has changed since. Sign in with the new one.' };
-  return open(state, agent, done.data.stay);
-}
+/** Lets the owner in after the code, or when the website has no way to send one. */
+const letIn = ({ agent, stay = true }) => open(read(), agent, stay);
 
 async function changePassword({ old, password = '', again = '', token, ip, device }) {
   const state = read();
@@ -141,7 +119,7 @@ async function changePassword({ old, password = '', again = '', token, ip, devic
   const weak = cred.weakness(String(password), String(again), about(email()));
   if (weak) return { ok: false, field: 'password', message: weak };
   const kept = await cred.hashPassword(String(password));
-  write({ ...read(), password: kept, reset: null });
+  write({ ...read(), password: kept });
   closeOthers(token);
   return { ok: true };
 }
@@ -155,8 +133,8 @@ async function changeEmail({ email: typed, old, ip, device }) {
   if (!gate.ok) return { ...tooMany(gate), field: 'now' };
   if (!await cred.matches(old, state.password)) return { ok: false, field: 'now', message: 'Your password is not right.' };
   guard.forgive(who);
-  write({ ...read(), email: next, reset: null });
+  write({ ...read(), email: next });
   return { ok: true };
 }
 
-module.exports = { email, setupState, setup, reset, resetReady, forgot, signIn, finish, KINDS, changePassword, changeEmail, session, close, closeOthers, count, SESSION_DAYS: cred.STAY_DAYS };
+module.exports = { email, setupState, setup, reset, isOwner, signIn, letIn, changePassword, changeEmail, session, close, closeOthers, count, SESSION_DAYS: cred.STAY_DAYS };

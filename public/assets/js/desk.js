@@ -15,28 +15,6 @@ $$('form').forEach((form) => form.addEventListener('submit', (event) => {
 // Coming back with the back button shows the page as it was left, button and all.
 window.addEventListener('pageshow', (event) => { if (event.persisted) window.location.reload(); });
 
-/* Messages: sent without leaving the page, and new ones appear by themselves while it is open. */
-const live = $('[data-live]');
-if (live) {
-  const list = $('[data-live-list]', live); const form = $('form', live); const error = $('[data-live-error]', live); const button = $('button', form); const box = $('textarea', form); let sending = false;
-  const show = (page, force) => { const fresh = page && page.querySelector('[data-live-list]'); if (!fresh || (fresh.innerHTML === list.innerHTML && !force)) return Boolean(fresh); const was = $$('li', list).length; list.innerHTML = fresh.innerHTML; $$('li', list).slice(was).forEach((node) => node.classList.add('is-fresh')); return true; };
-  const read = async (res) => new DOMParser().parseFromString(await res.text(), 'text/html');
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault(); event.stopImmediatePropagation(); if (sending || !box.value.trim()) return; sending = true; error.textContent = ''; busy(button, true);
-    try {
-      const res = await fetch(form.action, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(form)) });
-      if (!res.ok || !/done=(said|sent)/.test(res.url)) throw new Error('refused'); show(await read(res)); box.value = ''; const last = $$('li', list).pop(); if (last) last.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    } catch { error.textContent = navigator.onLine ? 'That was not sent. Reload the page and try again.' : 'You are offline. Connect and send it again.'; }
-    busy(button, false); sending = false;
-  }, true);
-  setInterval(async () => { if (document.hidden || sending || !navigator.onLine) return; try { const res = await fetch(window.location.pathname, { headers: { Accept: 'text/html' } }); if (res.ok && !res.redirected) show(await read(res)); } catch { /* the next round will do */ } }, 20000);
-}
-// A link to one closed drawer opens it.
-const drawer = () => { const node = window.location.hash.length > 1 && document.getElementById(window.location.hash.slice(1)); if (node && node.matches('details')) { node.open = true; node.scrollIntoView({ block: 'start' }); } };
-drawer(); window.addEventListener('hashchange', drawer);
-$$('[data-copy]').forEach((node) => node.addEventListener('click', async () => { try { await navigator.clipboard.writeText(node.textContent.trim()); node.classList.add('is-copied'); setTimeout(() => node.classList.remove('is-copied'), 1600); } catch { /* it can still be selected by hand */ } }));
-if ($('[data-hours]')) import(`./hours.js${new URL(import.meta.url).search}`);
-
 /* A photo from a phone is 5 to 10 MB. Shrink it here, which also drops the place it was taken. */
 const drop = $('[data-drop]');
 if (drop) {

@@ -19,7 +19,7 @@ ${manifest ? html`<meta name="apple-mobile-web-app-title" content="Vednity admin
 <link rel="preload" href="${asset('fonts/special-gothic.woff2')}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${asset('css/site.css')}">
 <link rel="stylesheet" href="${asset('css/desk.css')}">
-${script === 'door' ? html`<link rel="stylesheet" href="${asset('css/door.css')}">` : ''}
+${script !== 'desk' ? html`<link rel="stylesheet" href="${asset('css/door.css')}">` : ''}
 <script type="module" src="${asset(`js/${script}.js`)}"></script>
 </head>
 <body class="tool ${className}">
@@ -32,7 +32,7 @@ ${nav}
 const brand = (href, label) => html`<a class="brand" href="${href}" aria-label="${label}">${icons.mark}<span class="brand__name">Vednity</span></a>`;
 
 /** A signed-in page: bar, tabs (at the bottom on phones) and the notice after something was done. */
-const desk = ({ home, label, tabs, tab, counts = {}, notices = {}, notice, title, body, manifest }) => {
+const desk = ({ home, label, tabs, tab, counts = {}, notices = {}, notice, title, body, manifest, badge = '' }) => {
   const waiting = Object.values(counts).reduce((sum, n) => sum + n, 0);
   return page({
     title: `${waiting ? `(${waiting}) ` : ''}${title} | ${label}`,
@@ -40,7 +40,7 @@ const desk = ({ home, label, tabs, tab, counts = {}, notices = {}, notice, title
     className: `tool--${tabs.length}`,
     nav: html`<header class="bar"><div class="desk bar__row">${brand(home, label)}
     <nav class="tabs" aria-label="${label}"><ul>${tabs.map((t) => html`<li><a href="${t.href}"${t.id === tab ? raw(' aria-current="page"') : ''}>${t.icon}<span>${t.label}</span>${counts[t.id] ? html`<b class="tabs__count">${counts[t.id]}<span class="only-read"> new</span></b>` : ''}</a></li>`)}</ul></nav>
-    <a class="bar__site" href="/">See website</a></div></header>`,
+    <a class="bar__site" href="/">See website</a>${badge}</div></header>`,
     body: html`<div class="desk">${notices[notice] ? html`<p class="notice" role="status">${notices[notice]}</p>` : ''}${body}</div>`,
   });
 };
@@ -57,4 +57,4 @@ const passwordInput = ({ name, label, help = '', errors = {}, auto, extra = '' }
   ${help ? html`<p class="fine" id="help-${name}">${help}</p>` : ''}
   <div class="secret"><input class="field" id="f-${name}" name="${name}" type="password" autocomplete="${auto}" autocapitalize="none" spellcheck="false" required maxlength="200"${errors[name] ? raw(' aria-invalid="true"') : ''} aria-describedby="${help ? `help-${name} ` : ''}error-${name}"><button class="secret__show" type="button" data-show="f-${name}" hidden>Show</button></div>${extra}${problem(errors, name)}</div>`;
 
-module.exports = { html, raw, asset, icons, draw, page, desk, brand, token, problem, input, passwordInput };
+module.exports = { html, raw, icons, draw, page, desk, brand, token, problem, input, passwordInput };

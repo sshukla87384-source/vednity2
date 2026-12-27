@@ -3,7 +3,7 @@ import { $, $$, el } from './tools.js';
 
 const ZONE = 'Asia/Kolkata'; const OFFSET = 330;
 const NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const clock = (minutes) => { const m = ((minutes % 1440) + 1440) % 1440; const h = Math.floor(m / 60); const rest = m % 60; return `${(h + 11) % 12 + 1}${rest ? `:${String(rest).padStart(2, '0')}` : ''}\u00a0${h < 12 ? 'am' : 'pm'}`; };
+const clock = (minutes) => { const m = ((minutes % 1440) + 1440) % 1440; const h = Math.floor(m / 60); const rest = m % 60; return `${(h + 11) % 12 + 1}${rest ? `:${String(rest).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`; };
 const toMinutes = (text) => Number(text.slice(0, 2)) * 60 + Number(text.slice(3));
 const here = -new Date().getTimezoneOffset();
 

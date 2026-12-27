@@ -16,9 +16,4 @@ function short(iso, now = new Date()) {
 const full = (iso) => { const date = new Date(iso); return `${format({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(date)}, ${time(date)}`; };
 const stamp = (iso) => { const date = new Date(iso); return `${format({ year: 'numeric' }).format(date)}-${format({ month: '2-digit' }).format(date)}-${format({ day: '2-digit' }).format(date)} ${format({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date)}`; };
 
-const month = (iso) => format({ month: 'long', year: 'numeric' }).format(new Date(iso));
-
-/** Like `short`, but without the hour: today, yesterday, 3 Jan. */
-const day = (iso) => { const text = short(iso); return /[ap]m$/.test(text) ? 'today' : text === 'Yesterday' ? 'yesterday' : text; };
-
-module.exports = { month, day, clock: (iso) => time(new Date(iso)), short, full, stamp };
+module.exports = { clock: (iso) => time(new Date(iso)), short, full, stamp };

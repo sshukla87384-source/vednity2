@@ -15,9 +15,12 @@ const app = require('./src/server/app');
 // (No `require.main` guard: Hostinger loads this file through its own launcher.)
 if (process.env.NODE_ENV !== 'test') {
   const server = app.listen(settings.port, () => console.log(`Vednity site ready on port ${settings.port} (${settings.production ? 'production' : 'development'})`));
+  // The record that lets Gmail check our signature belongs in the DNS. The key itself never leaves the data folder.
+  setTimeout(() => require('./src/features/mail').ready() && require('./src/features/mail').atStart().catch((err) => console.error('[mail]', err && err.message)), 1500).unref();
+  // Client accounts live with vednity.com. Those that were still kept here go once it has taken them over.
+  setTimeout(() => { const people = require('./src/features/people'); try { const gone = people.reachable() ? people.tidy() : 0; console.log(`[accounts] ${people.reachable() ? `${people.all().length} client account(s) at vednity.com` : 'the accounts at vednity.com cannot be reached'}${gone ? `, ${gone} old file(s) removed here` : ''}`); } catch (err) { console.error('[accounts]', err && err.message); } }, 6000).unref();
   server.keepAliveTimeout = 65000;
   server.headersTimeout = 66000;
-  setTimeout(() => require('./src/features/mail').announce(), 1500).unref();
   for (const signal of ['SIGTERM', 'SIGINT']) {
     process.on(signal, () => {
       server.close(() => process.exit(0));

@@ -11,11 +11,9 @@ const MAX_AGE = 90 * 24 * 3600 * 1000;
 const KINDS = {
   in: { label: 'Signed in', subject: 'New sign-in to your Vednity admin', line: 'Someone signed in to your website admin with your email and password.' },
   wrong: { label: 'Wrong email or password' },
-  code: { label: 'Right password on an unusual sign-in, code emailed' },
-  badcode: { label: 'Wrong code' },
   locked: { label: 'Blocked after 5 wrong tries', subject: 'Wrong passwords at your Vednity admin', line: 'Someone typed a wrong email or password five times. They are blocked for 15 minutes. They did not get in.' },
-  forgot: { label: 'Link for a new password asked for' },
-  setup: { label: 'New password chosen', subject: 'Your Vednity admin password was set', line: 'A new admin password was chosen, with a setup key or a link from your email. Every other device was signed out.' },
+  forgot: { label: 'Code for a new password asked for' },
+  setup: { label: 'New password chosen', subject: 'Your Vednity admin password was set', line: 'A new admin password was chosen, with a setup key or a code from your email. Every other device was signed out.' },
   password: { label: 'Password changed', subject: 'Your Vednity admin password was changed', line: 'The admin password was changed. Every other device was signed out.' },
   email: { label: 'Sign-in email changed', subject: 'Your Vednity admin email was changed', line: 'The email used to sign in to your admin was changed.' },
   others: { label: 'Other devices signed out' },
@@ -47,9 +45,6 @@ async function record(kind, { ip = '', agent = '', to = [], detail = '' } = {}) 
   await mail.briefly(Promise.all([...new Set([].concat(to))].filter(Boolean).map((address) => mail.send({ to: address, ...message }))), 5000);
 }
 
-/** Wrong passwords in the last hour, from anywhere. */
-const wrongLately = () => read().filter((event) => ['wrong', 'locked'].includes(event.kind) && Date.now() - Date.parse(event.at) < 3600000).length;
+const recent = (count = 20) => read().slice(-count).reverse().map((event) => ({ ...event, label: KINDS[event.kind].label, alarming: ['wrong', 'locked'].includes(event.kind) }));
 
-const recent = (count = 20) => read().slice(-count).reverse().map((event) => ({ ...event, label: KINDS[event.kind].label, alarming: ['wrong', 'locked', 'badcode'].includes(event.kind) }));
-
-module.exports = { record, recent, wrongLately, device };
+module.exports = { record, recent, device };

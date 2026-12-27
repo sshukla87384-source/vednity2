@@ -49,7 +49,7 @@ function one({ lead, person, messages = [], notice, fresh, csrf }) {
 </div>
 <div class="split">
   <div>${lead.message ? html`<p class="said">${lead.message}</p>` : html`<p class="fine">No message was written.</p>`}
-    <dl class="facts">${fact('Phone', lead.phone)}${fact('Email', lead.email)}${fact('Business', lead.business)}${fact('When', lead.when)}${fact('Budget', lead.budget)}${fact('Website check', checked)}${fact('Received', when.full(lead.at))}${fact('Sent from', lead.page === '/account/new' ? 'Their account' : lead.page)}${lead.isSpam ? fact('Why it was filtered', (lead.spam || []).join(', ')) : ''}</dl></div>
+    <dl class="facts">${fact('Phone', lead.phone)}${fact('Email', lead.email)}${fact('Business', lead.business)}${fact('Website check', checked)}${fact('Received', when.full(lead.at))}${fact('Sent from', lead.page === '/account/new' ? 'Their account' : lead.page)}${lead.isSpam ? fact('Why it was filtered', (lead.spam || []).join(', ')) : ''}</dl></div>
   ${lead.isSpam ? html`<section class="panel"><h2>Is this a real person?</h2><p>Move it and it joins your enquiries.</p><form method="post" action="/admin/enquiries/${lead.id}/restore">${token(csrf)}<button class="btn" type="submit">Not spam</button></form></section>`
     : html`<form class="panel" method="post" action="/admin/enquiries/${lead.id}">${token(csrf)}
     <fieldset class="stages"><legend class="label">Where is this one?</legend>${STAGES.map((s) => html`<label class="chip chip--${s.id}"><input type="radio" name="stage" value="${s.id}"${s.id === lead.stage ? raw(' checked') : ''}><span>${s.label}</span></label>`)}</fieldset>
@@ -57,7 +57,7 @@ function one({ lead, person, messages = [], notice, fresh, csrf }) {
     <button class="btn" type="submit" data-busy="Saving">Save</button></form>`}
 </div>
 ${person ? html`<section class="talkbox" id="price"><h2 class="big">Price</h2>${lead.quote ? html`<p class="price__sum">${lead.quote.amount}</p><p class="said">${lead.quote.covers}</p><p class="notice${lead.quote.agreed ? '' : ' notice--ask'}">${lead.quote.agreed ? `${firstName({ name: person.name })} said yes on ${when.full(lead.quote.agreed)}.` : `Sent ${when.full(lead.quote.at)}. No answer yet.`}</p>` : html`<p class="fine">${firstName({ name: person.name })} sees it in the account, gets an email, and can say yes with one tap.</p>`}
-<details class="fold"${lead.quote ? '' : raw(' open')}><summary><span><b>${lead.quote ? 'Send a new price' : 'Write a price'}</b></span>${icons.plus}</summary><div class="fold__in"><form class="stack" method="post" action="/admin/enquiries/${lead.id}/price">${token(csrf)}
+<details class="fold"${lead.quote ? '' : raw(' open')}><summary><span><b>${lead.quote ? 'Send a new price' : 'Write a price'}</b></span></summary><div class="fold__in"><form class="stack" method="post" action="/admin/enquiries/${lead.id}/price">${token(csrf)}
   ${input({ name: 'amount', label: 'Amount', value: lead.quote ? lead.quote.amount : '', attrs: 'maxlength="40" required autocomplete="off" placeholder="₹45,000 or ₹12,000 a month"' })}
   <div class="row-field"><label class="label" for="f-covers">What it covers</label><textarea class="field" id="f-covers" name="covers" rows="5" maxlength="1500" required placeholder="What they get, by when, the advance, and what is not included">${lead.quote ? lead.quote.covers : ''}</textarea></div>
   <button class="btn" type="submit" data-busy="Sending">Send the price</button></form></div></details></section>

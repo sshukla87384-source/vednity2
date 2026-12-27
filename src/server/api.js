@@ -5,10 +5,7 @@ const { checkWebsite } = require('../features/check');
 const leads = require('../features/leads');
 const pages = require('../pages');
 const { send } = require('./pages');
-const { who } = require('./account');
 
-/** Someone signed in gets the request in their account as well. */
-const account = (req) => { const signed = who(req); return signed ? signed.person.id : ''; };
 
 const TOO_MANY = 'You have sent several enquiries already. Message us on WhatsApp instead.';
 const ip = (req) => req.ip || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || (req.socket && req.socket.remoteAddress) || 'unknown';
@@ -41,7 +38,7 @@ api.post('/check', async (req, res) => {
 api.post('/lead', async (req, res) => {
   if (!allowLead(ip(req))) return res.status(429).json({ ok: false, message: TOO_MANY });
   try {
-    const result = await leads.submit(req.body || {}, { ip: ip(req), account: account(req) });
+    const result = await leads.submit(req.body || {}, { ip: ip(req) });
     if (!result.ok) return res.status(422).json({ ok: false, errors: result.errors, message: 'Check the boxes marked below and send again.' });
     return res.json(result);
   } catch (err) {
@@ -55,7 +52,7 @@ const form = express.Router();
 form.post('/contact', express.urlencoded({ extended: false, limit: '20kb' }), async (req, res, next) => {
   try {
     if (!allowLead(ip(req))) return send(res, pages.contact({ errors: { form: TOO_MANY } }), 429);
-    const result = await leads.submit(req.body || {}, { ip: ip(req), account: account(req) });
+    const result = await leads.submit(req.body || {}, { ip: ip(req) });
     if (!result.ok) return send(res, pages.contact({ errors: result.errors, values: req.body || {} }), 422);
     return res.redirect(303, '/thanks');
   } catch (err) {
