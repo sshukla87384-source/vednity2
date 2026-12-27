@@ -1,6 +1,6 @@
 {
   "name": "vednity-site",
-  "version": "5.1.1",
+  "version": "5.1.2",
   "private": true,
   "description": "Website of Vednity, a marketing, video and web agency",
   "main": "server.js",
