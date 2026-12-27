@@ -56,7 +56,7 @@ To get emails, open the admin, Site, Enquiries by email. The same can be set in 
 
 **How it is protected.** Only a scrypt hash of the password is stored. Sessions last 30 days in a cookie scripts cannot read. Five wrong passwords stop that visitor for 15 minutes; a device that has signed in before keeps its own count, so nobody can lock the owner out. Forms are accepted only from this site and with a key tied to the session. Pages are never cached or indexed.
 
-Data folder: `leads.jsonl`, `spam.jsonl`, `notes.json`, `site.json`, `projects.json`, `media/`, `admin.json`, `admin-attempts.json`. Back up this folder to back up everything the owner has entered.
+On Hostinger the data folder is `domains/vednity.in/vednity-data`, beside `public_html`, where no web address reaches it. It holds `leads.jsonl`, `spam.jsonl`, `notes.json`, `site.json`, `projects.json`, `media/`, `admin.json`, `admin-attempts.json`. Back up this folder to back up everything the owner has entered.
 
 ## The website check
 

@@ -12,8 +12,8 @@ function contact({ errors = {}, values = {} } = {}) {
     <ul class="ways">
       <li><a href="${WA.general}" rel="noopener">${icons.whatsapp}<span>WhatsApp<b>${site.phoneDisplay}</b></span></a></li>
       <li><a href="tel:${site.phoneLink}"><span>Call<b>${site.phoneDisplay}</b></span></a></li>
-      <li><a href="mailto:${site.email}"><span>Email<b>${site.email}</b></span></a></li>
       <li><a href="/vednity.vcf" download="Vednity.vcf"><span>Keep our number<b>Save to contacts</b></span></a></li>
+      <li><a href="mailto:${site.email}"><span>Email<b>${site.email}</b></span></a></li>
     </ul>
     <p class="talk__hours">${site.hours}${openNow()}</p>
     <p class="fine">Office: ${site.city}, ${site.region} ${site.postalCode}, India. We work remotely with clients anywhere and shoot on location across India.</p></div>
