@@ -19,6 +19,8 @@ function mailer() {
       host: smtp.host,
       port: smtp.port,
       secure: smtp.secure,
+      // Never send the mailbox password over a connection that is not encrypted. Tests use a server on this machine.
+      requireTLS: !smtp.secure && !['127.0.0.1', 'localhost'].includes(smtp.host),
       auth: { user: smtp.user, pass: smtp.pass },
       connectionTimeout: 12000,
       greetingTimeout: 12000,
