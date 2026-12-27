@@ -66,8 +66,8 @@ function request(base, method, pathname, body, headers = {}) {
 }
 
 (async () => {
-  const check = require('../src/check');
-  const leads = require('../src/leads');
+  const check = require('../src/features/check');
+  const leads = require('../src/features/leads');
   const pages = require('../src/pages');
 
   /* ----- request guard (before test mode is switched on) ----- */
@@ -172,7 +172,7 @@ function request(base, method, pathname, body, headers = {}) {
   const base = `http://127.0.0.1:${server.address().port}`;
 
   test('every page in the sitemap renders', async () => {
-    for (const p of pages.sitemapPaths()) {
+    for (const p of pages.routes.keys()) {
       const res = await request(base, 'GET', p);
       assert.strictEqual(res.status, 200, p);
       assert.ok(res.text.includes('</html>'), p);
@@ -185,7 +185,7 @@ function request(base, method, pathname, body, headers = {}) {
   });
   test('all five policies are published, linked and indexed', async () => {
     const slugs = ['privacy', 'terms', 'refunds', 'cookies', 'disclaimer'];
-    assert.deepStrictEqual(pages.legalSlugs(), slugs);
+    assert.deepStrictEqual(pages.legalSlugs, slugs);
     const home = (await request(base, 'GET', '/')).text;
     const sitemap = (await request(base, 'GET', '/sitemap.xml')).text;
     for (const slug of slugs) {
@@ -214,12 +214,34 @@ function request(base, method, pathname, body, headers = {}) {
     assert.ok(check.includes('name="rival"') && check.includes('data-versus-rows'));
     assert.ok(!(await request(base, 'GET', '/')).text.includes('name="rival"'));
     assert.ok((await request(base, 'GET', '/services')).text.includes('The phone does not ring.'));
-    // The brand film is on the two pages it belongs on, and streams in ranges.
-    for (const p of ['/about', '/services/video-production']) assert.ok((await request(base, 'GET', p)).text.includes('<video class="film__video"'), p);
-    assert.ok(!(await request(base, 'GET', '/services/seo')).text.includes('<video'));
-    const film = await request(base, 'GET', '/assets/video/vednity-film.mp4', undefined, { Range: 'bytes=0-99' });
+    // The sample film is where it belongs, says it is a sample, and streams in ranges.
+    for (const p of ['/', '/work', '/services/video-production']) assert.ok((await request(base, 'GET', p)).text.includes('kairi-film.mp4'), p);
+    for (const p of ['/', '/work', '/services/websites']) assert.ok(/does not exist|brand we invented/.test((await request(base, 'GET', p)).text), `sample is labelled on ${p}`);
+    const film = await request(base, 'GET', '/assets/video/kairi-film.mp4', undefined, { Range: 'bytes=0-99' });
     assert.strictEqual(film.status, 206);
     assert.strictEqual(film.headers['content-type'], 'video/mp4');
+  });
+  test('nine services in three groups, each with its page and picture', async () => {
+    const c = require('../src/content');
+    assert.deepStrictEqual(c.groups.flatMap((g) => g.slugs).sort(), c.services.map((s) => s.slug).sort());
+    const { exists } = require('../src/server/assets');
+    for (const s of c.services) {
+      assert.ok(exists(`img/services/${s.slug}.webp`), s.slug);
+      const page = (await request(base, 'GET', `/services/${s.slug}`)).text;
+      assert.ok(page.includes(`data-set="${s.slug}"`), `${s.slug} has its set`);
+      assert.ok(c.needs.includes(s.need_label), `${s.slug} can be ticked on the form`);
+    }
+    assert.ok(!/Lucknow/.test((await request(base, 'GET', '/')).text.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<li>Office: Lucknow[^<]*<\/li>/, '')), 'Lucknow is only the office address');
+  });
+  test('every file the pages ask for exists, and carries the stamp', async () => {
+    const { exists, version } = require('../src/server/assets');
+    const asked = new Set();
+    for (const p of [...pages.routes.keys(), '/thanks', '/nope']) for (const [, file, stamp] of (await request(base, 'GET', p)).text.matchAll(/["(]\/assets\/([^"?)]+)\?v=([a-f0-9]+)/g)) { asked.add(file); assert.strictEqual(stamp, version); }
+    for (const file of asked) assert.ok(file === 'css/site.css' || exists(file), file);
+    const main = await request(base, 'GET', `/assets/js/check.js?v=${version}`);
+    assert.ok(main.text.includes(`tools.js?v=${version}`));
+    const css = (await request(base, 'GET', '/assets/css/site.css')).text;
+    for (const [, file] of css.matchAll(/url\("\.\.\/([^"?]+)/g)) assert.ok(exists(file), file);
   });
   test('security headers, redirects and 404s', async () => {
     const home = await request(base, 'GET', '/');
@@ -251,7 +273,7 @@ function request(base, method, pathname, body, headers = {}) {
     const ok = await request(base, 'POST', '/api/lead', { name: 'Asha Verma', phone: '98765 43210', need: 'SEO', message: 'Clinic in Aliganj', t: leads.issueToken(Date.now() - 30000), checked_site: 'https://example.com/', checked_score: '7 of 12' });
     assert.strictEqual(ok.status, 200);
     assert.ok(ok.json.whatsapp.startsWith('https://wa.me/919569999205?text='));
-    const form = await request(base, 'POST', '/contact', 'name=Ravi+Kumar&phone=9123456780&need=Website');
+    const form = await request(base, 'POST', '/contact', 'name=Ravi+Kumar&phone=9123456780&need=Website&need=Web+app');
     assert.strictEqual(form.status, 303);
     assert.strictEqual(form.headers.location, '/thanks');
     const formBad = await request(base, 'POST', '/contact', 'name=R');
@@ -262,6 +284,7 @@ function request(base, method, pathname, body, headers = {}) {
     assert.strictEqual(saved.length, 2);
     assert.strictEqual(saved[0].name, 'Asha Verma');
     assert.strictEqual(saved[0].checkedScore, '7 of 12');
+    assert.strictEqual(saved[1].need, 'Website, Web app');
     assert.ok(!('ip' in saved[0]));
     const spam = fs.readFileSync(path.join(dataDir, 'spam.jsonl'), 'utf8').trim().split('\n');
     assert.strictEqual(spam.length, 1);

@@ -1,8 +1,8 @@
 {
   "name": "vednity-site",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "private": true,
-  "description": "Vednity website: Express app with server-rendered pages, a website checker and enquiry capture",
+  "description": "Website of Vednity, a marketing, video and web agency",
   "main": "server.js",
   "engines": {
     "node": ">=20"

@@ -1,113 +1,58 @@
 # Vednity website
 
-The site at [vednity.in](https://vednity.in): a Node.js (Express) app with server-rendered pages, a free website checker and an enquiry form.
-
-## What is in here
+The site at **https://vednity.in**: Node.js and Express, no build step, no database.
 
 ```
-server.js              Express app: security headers, routes, API
-src/
-  config.js            Phone, email, address, hours, environment settings
-  content.js           Every word on the site: services, FAQs, Hindi lines, legal text
-  pages.js             One function per page
-  layout.js            <head>, masthead, footer, search-engine data
-  check.js             The website checker (guarded fetch + twelve checks)
-  leads.js             Enquiry validation, spam filter, storage, email
-  html.js              Tiny escaping template helper
-public/assets/         CSS, JS, fonts, icons, share image
-test/smoke.js          Tests for pages, the checker and enquiries
-tools/subset-hindi.py  Rebuilds the small Hindi font after Hindi text changes
-```
-
-Pages are rendered once when the app starts and served from memory, so the site stays fast on shared hosting.
-
-## Run it
-
-```bash
 npm install
-npm start          # http://localhost:3000
-npm test           # 15 smoke tests
+npm start        # http://localhost:3000
+npm test         # checks every page, form and file
 ```
 
-Needs Node.js 20 or newer.
+## How it is laid out
 
-## Change the words
+| Folder | What is in it |
+| --- | --- |
+| `src/content` | All the words. `services.js` (nine services in three groups), `home.js`, `work.js` (the sample campaign), `audit.js` (the website check), `legal.js` (five policies) |
+| `src/pages` | One template per page. `index.js` lists every page and its address; the server, the sitemap and the tests read that list |
+| `src/ui` | Pieces the pages share: header and footer (`layout.js`), buttons, cards and films (`parts.js`), forms (`forms.js`), search data (`schema.js`) |
+| `src/features` | `check.js` reads and scores a website. `leads.js` checks, stores and emails enquiries |
+| `src/server` | Routes, security headers and files |
+| `src/config.js` | Phone, email, address, hours, social links and settings |
+| `public/assets/css` | Seven small layers, joined in order by `src/server/assets.js` |
+| `public/assets/js` | Browser modules. `main.js` loads only what the page needs |
+| `public/assets/3d` | `shapes.bin`, the solids used by the 3D sets |
 
-Almost everything is in `src/content.js` and `src/config.js`.
+## The look
+
+White, one ink, and three shadow colours. Every object is lit by a red, a green and a blue lamp, so where a lamp is blocked the floor shows sky, pink or yellow. Each service group owns one of the three: **Get found** is sky, **Get watched** is pink, **Get chosen** is yellow. Use the colours for that and nothing else.
+
+The sets are live 3D (`js/light.js`, about 200 lines of WebGL, no library). Compositions are in `js/sets.js`. If a phone cannot draw them, the still in `img/services` shows instead. Visitors who ask for less motion get a still frame.
+
+## Common changes
 
 | To change | Edit |
 | --- | --- |
-| Phone, WhatsApp, email, address, hours, founder name | `site` in `src/config.js` |
-| Social profile links (footer and search data) | `site.social` in `src/config.js`, for example `{ label: 'Instagram', url: 'https://instagram.com/yourhandle' }` |
-| A service page | its entry in `services` in `src/content.js` |
-| Home page questions, the first 90 days, the six "will not do" items | `faqs`, `steps`, `wonts` in `src/content.js` |
-| Rate card lines | `costLines` in `src/content.js` |
-| The founder note | `founderNote` in `src/content.js` |
-| Hindi lines | `hindi` in `src/content.js`, then run `tools/subset-hindi.py` (see the top of that file) |
-| Privacy, terms, refunds, cookies, disclaimer | `legal.pages` in `src/content.js` (change `legal.updated` when you do). Adding an entry there adds the page, its footer link and its sitemap line |
-| "Start from the problem" on the services page | `problems` in `src/content.js` |
-
-Restart the app after editing. On Hostinger a new deploy does that for you.
+| Phone, email, hours, address | `site` in `src/config.js` |
+| Social links in the footer | `social` in `src/config.js`, for example `[{ label: 'Instagram', url: 'https://...' }]` |
+| A service | its entry in `src/content/services.js` |
+| A new service | add the entry, put its slug in a group, add `img/services/<slug>.webp` (720 by 720), add a set in `js/sets.js`, and add its `need_label` to `needs` in `home.js` |
+| Client work | `src/content/work.js` and `src/ui/samples.js`. Kairi Pop is an invented brand and every page that shows it says so |
+| A policy | `src/content/legal.js`, and change `updated` |
 
 ## Enquiries
 
-Every enquiry is written to disk before anything else happens:
+Each one is saved first, to `leads.jsonl` in the data folder (`~/vednity-data`, outside the app, so a deploy never removes it), and then emailed if mail is set up. Suspected spam goes to `spam.jsonl`.
 
-- `~/vednity-data/leads.jsonl` holds real enquiries, one JSON object per line.
-- `~/vednity-data/spam.jsonl` holds submissions that looked automated (hidden box filled in, sent within 2.5 seconds, link-stuffed pitches).
+To get emails, set these in hPanel, under the website's Node.js environment variables: `SMTP_USER`, `SMTP_PASS`, and `LEADS_TO` if they should go somewhere else.
 
-The folder sits in the hosting account's home directory, outside the app, so a new deploy never wipes it and visitors can never download it. Set `DATA_DIR` to move it.
+Optional: `GA4_ID` and `META_PIXEL_ID` turn on visit counting, which then asks each visitor first. `DATA_DIR` moves the data folder.
 
-To also get each enquiry by email, set the SMTP variables below. Until they are set, enquiries are only saved to the file, so check it or add the email settings.
+## The website check
 
-After sending the form, the visitor is offered a button that opens WhatsApp with the same details already typed, addressed to the business number.
+`POST /api/check` reads one public page and scores twelve things. It refuses private addresses, unusual ports and pages over 2 MB, gives up after nine seconds, and allows 12 checks per visitor per 10 minutes. `/check?url=a.com&rival=b.com` runs a comparison for whoever opens the link.
 
-## Environment variables
+## Putting it live
 
-Set these in hPanel under Websites > Manage > Node.js > Environment variables. None is required for the site to run.
+The site runs on Hostinger as a Node.js app (Node 22, entry file `server.js`, npm). `.hostinger/site.json` records the domain. The `hostinger-deploy` branch holds `app.zip`, the package that is built there; `site-v3` holds the source.
 
-| Variable | What it does |
-| --- | --- |
-| `SMTP_USER`, `SMTP_PASS` | Mailbox used to send enquiry emails (create one in hPanel > Emails) |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` | Default to `smtp.hostinger.com`, `465`, `true` |
-| `LEADS_TO` | Where enquiry emails go. Defaults to `SMTP_USER` |
-| `GA4_ID` | Google Analytics 4 measurement ID, for example `G-XXXXXXXXXX`. Loads only after the visitor allows it |
-| `META_PIXEL_ID` | Meta Pixel ID. Loads only after the visitor allows it |
-| `DATA_DIR` | Folder for enquiry files. Defaults to `~/vednity-data` |
-| `SITE_ORIGIN`, `SITE_DOMAIN` | Default to `https://vednity.in` and `vednity.in` |
-| `FORCE_HTTPS` | Set to `false` if the hosting layer already redirects http to https |
-| `FORM_SECRET` | Optional secret for form tokens. A stable one is derived if unset |
-
-## Deploy on Hostinger
-
-The site runs as a Node.js website:
-
-- Node.js version: 22
-- App type: Express
-- Entry file: `server.js`
-- Package manager: npm, no build script
-
-Deploy from this repository (hPanel > Websites > Manage > Git, or the Hostinger CLI with `hostinger up . --domain vednity.in`). Hostinger installs dependencies and restarts the app.
-
-## The website checker
-
-`POST /api/check` with `{ "url": "example.com" }` fetches that one page and reports twelve things. Because visitors choose the address, every outgoing request is guarded:
-
-- only `http` and `https` on the default ports, no IP addresses, no credentials in the address;
-- the address the socket really connects to is checked against private and reserved ranges, on every redirect hop;
-- 9 second timeout, 2 MB cap, 5 redirects at most;
-- 8 checks per visitor per 10 minutes, 40 a minute overall.
-
-On `/check` a visitor can add a second address. The page then runs two checks and shows them line by line, with the lines where the other site does better marked. `/check?url=a.com&rival=b.com` runs the same comparison for whoever opens the link, which is how the "Copy link" and "Send on WhatsApp" buttons share a result. "Print or save as PDF" prints only the slip, the comparison and the fix list.
-
-## Small things worth knowing
-
-- The policies are drafts written in plain language. Have a lawyer read them before relying on them.
-- "Open now" lines are worked out in the browser from `openDays`, `opens` and `closes` in `src/config.js`, always in India time.
-- `/vednity.vcf` is a contact card built from `src/config.js`. `/.well-known/security.txt` gives the security contact.
-
-## Design notes
-
-The look is a bill book: white original, pink duplicate, yellow triplicate, printed in one blue ink and filled in by hand. Printed type is Anek Latin and Anek Devanagari (Ek Type); anything filled in is Kalam (Indian Type Foundry). All three are open source under the SIL Open Font License. There are no gradients, shadows or rounded cards on purpose.
-
-Figures marked "Example" are illustrations, not client results. Keep it that way: only real testimonials, client names and numbers should ever be added.
+`/healthz` answers with the uptime and Node version.

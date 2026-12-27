@@ -1,0 +1,24 @@
+/* Colour: white, one ink, and the three shadow colours. Each service group owns one of the three. */
+@font-face { font-family: "Special Gothic"; src: url("../fonts/special-gothic.woff2") format("woff2"); font-weight: 400 700; font-stretch: 78% 110%; font-display: swap; }
+@font-face { font-family: "Special Gothic"; src: url("../fonts/special-gothic-rupee.woff2") format("woff2"); font-weight: 400 700; font-stretch: 78% 110%; font-display: swap; unicode-range: U+20B9; }
+@font-face { font-family: "Gothic Fallback"; src: local("Arial"), local("Roboto"), local("Helvetica"); size-adjust: 97%; ascent-override: 98%; descent-override: 24%; }
+
+:root {
+  --ink: #0d0b16;
+  --paper: #fff;
+  --mist: #f2f2f5;
+  --soft: #5b5966;
+  --hair: #dedee5;
+  --sky: #12b8ff;
+  --pink: #ff3f97;
+  --sun: #ffc913;
+  --flame: #ff5a2b;
+  --leaf: #12b76a;
+  --iris: #4a3aff;
+  --sans: "Special Gothic", "Gothic Fallback", system-ui, sans-serif;
+  --gutter: clamp(1.25rem, 4.6vw, 4.5rem);
+  --room: clamp(4.5rem, 10vw, 9rem);
+  --round: clamp(1.25rem, 2.4vw, 2rem);
+  --swift: cubic-bezier(0.2, 0.9, 0.25, 1.15);
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
+}

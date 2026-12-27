@@ -1,0 +1,9 @@
+@media print {
+  .top, .menu, .thumb, .consent, .closing, .foot, .set, .btnrow, .after, .check__form, .law__index, .law-more { display: none !important; }
+  body { font-size: 11pt; }
+  .print-only { display: block; font-weight: 600; margin-bottom: 1rem; }
+  .print-result main > section:not(.check):not([data-versus]):not([data-fixes]), .print-result .check__copy { display: none !important; }
+  .print-result main > section { padding-block: 1rem; background: none; }
+  .score { box-shadow: 0 0 0 2px var(--ink); margin: 0; }
+  .row__mark, .ring__part, .versus .is-behind { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
