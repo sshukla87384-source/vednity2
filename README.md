@@ -1,2 +1,2 @@
-Deploy package for vednity.com (VEDNITY website and admin 3.0.0).
+Deploy package for vednity.com (VEDNITY website, admin and the client accounts of both websites, 3.1.1).
 Hostinger builds the site from app.zip: Node.js 22, Express, entry file server.js, npm, no build command.
