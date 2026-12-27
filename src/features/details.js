@@ -83,7 +83,7 @@ function save(part) {
 
 /* ---------- Checking what was typed ---------- */
 
-const text = (value, max = 200) => String(value === undefined || value === null ? '' : value).trim().slice(0, max);
+const text = (value, max = 200) => String(value === undefined || value === null ? '' : value).replace(/\r\n?/g, '\n').trim().slice(0, max);
 /** Digits with a country code. Ten digits alone are taken to be an Indian mobile number. */
 function phoneDigits(value) {
   let digits = text(value, 30).replace(/\D/g, '').replace(/^00/, '');
@@ -177,4 +177,4 @@ function current() {
 
 refresh();
 
-module.exports = { DAYS, NETWORKS, MAIL_HOSTS, refresh, version: () => version, current, saveContact, saveMail, saveCounting, phoneDigits, isEmail, link, text };
+module.exports = { DAYS, NETWORKS, MAIL_HOSTS, refresh, version: () => version, current, saveContact, saveMail, saveCounting, phoneDigits, phoneText, isEmail, link, text };

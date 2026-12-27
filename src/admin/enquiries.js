@@ -1,17 +1,18 @@
 'use strict';
 /** The list of enquiries, and one enquiry. */
 const { html, raw, icons, shell, token } = require('./shell');
-const { STAGES } = require('../features/leads');
+const { STAGES, unread } = require('../features/leads');
 const { phoneDigits } = require('../features/details');
 const { site } = require('../config');
 const when = require('./when');
+const thread = require('../ui/thread');
 
 const stageOf = (id) => STAGES.find((s) => s.id === id) || STAGES[0];
 const firstName = (lead) => { const name = lead.name.split(/\s+/)[0]; return name.charAt(0).toUpperCase() + name.slice(1); };
 const chat = (lead) => (lead.phone ? `https://wa.me/${phoneDigits(lead.phone)}?text=${encodeURIComponent(`Hi ${firstName(lead)}, this is ${site.founder.split(' ')[0]} from Vednity. Thank you for writing to us${lead.need && lead.need !== 'Not sure yet' ? ` about ${lead.need}` : ''}.`)}` : '');
 
 const VIEWS = [{ id: 'open', label: 'Open' }, ...STAGES.slice(2), { id: 'all', label: 'All' }, { id: 'spam', label: 'Spam' }];
-const inView = (lead, view) => view === 'all' || (view === 'open' ? ['new', 'talking'].includes(lead.stage) : lead.stage === view);
+const inView = (lead, view) => view === 'all' || (view === 'open' ? ['new', 'talking'].includes(lead.stage) || unread(lead, 'owner') : lead.stage === view);
 const found = (lead, words) => { const text = [lead.name, lead.phone, lead.phone.replace(/\D/g, ''), lead.email, lead.business, lead.need, lead.message, lead.note].join(' ').toLowerCase(); return words.toLowerCase().split(/\s+/).every((word) => text.includes(word)); };
 
 function list({ leads, spam, view, query, notice, mailReady, durable, csrf }) {
@@ -30,14 +31,14 @@ ${shown.length ? html`<ul class="leads">${shown.map((l) => html`<li class="lead-
   <a class="lead-row__open" href="/admin/enquiries/${l.id}"><span class="lead-row__top"><b>${l.name}</b><time datetime="${l.at}">${when.short(l.at)}</time></span>
     <span class="lead-row__need">${l.need}${l.business ? `, ${l.business}` : ''}</span>
     ${l.message || l.note ? html`<span class="lead-row__text">${l.note || l.message}</span>` : ''}
-    ${l.isSpam ? '' : html`<span class="stage stage--${l.stage}">${stageOf(l.stage).label}</span>`}</a>
+    ${l.isSpam ? '' : html`<span class="marks"><span class="stage stage--${l.stage}">${stageOf(l.stage).label}</span>${unread(l, 'owner') ? html`<span class="stage stage--wrote">New message</span>` : ''}</span>`}</a>
   ${l.phone && !l.isSpam ? html`<a class="lead-row__chat" href="${chat(l)}" target="_blank" rel="noopener" aria-label="Reply to ${l.name} on WhatsApp">${icons.whatsapp}</a>` : ''}
 </li>`)}</ul>` : html`<p class="empty big">${empty}</p>`}
 ${view === 'spam' && spam.length && !query ? html`<form method="post" action="/admin/spam/erase" data-sure="Erase everything in spam? This cannot be undone.">${token(csrf)}<button class="btn btn--line" type="submit">Erase all spam</button></form>` : ''}`;
   return shell({ title: 'Enquiries', tab: 'enquiries', body, notice, fresh });
 }
 
-function one({ lead, notice, fresh, csrf }) {
+function one({ lead, person, messages = [], notice, fresh, csrf }) {
   const fact = (name, value) => (value ? html`<div><dt>${name}</dt><dd>${value}</dd></div>` : '');
   const checked = /^https?:\/\//i.test(lead.checkedSite || '') ? html`<a href="${lead.checkedSite}" target="_blank" rel="noopener noreferrer">${lead.checkedSite.replace(/^https?:\/\/|\/$/g, '')}</a>, ${lead.checkedScore || 'no score'}` : '';
   const body = html`<p class="back"><a href="/admin${lead.isSpam ? '?view=spam' : ''}">All ${lead.isSpam ? 'spam' : 'enquiries'}</a></p>
@@ -48,13 +49,14 @@ function one({ lead, notice, fresh, csrf }) {
 </div>
 <div class="split">
   <div>${lead.message ? html`<p class="said">${lead.message}</p>` : html`<p class="fine">No message was written.</p>`}
-    <dl class="facts">${fact('Phone', lead.phone)}${fact('Email', lead.email)}${fact('Business', lead.business)}${fact('Website check', checked)}${fact('Received', when.full(lead.at))}${fact('Sent from', lead.page)}${lead.isSpam ? fact('Why it was filtered', (lead.spam || []).join(', ')) : ''}</dl></div>
+    <dl class="facts">${fact('Phone', lead.phone)}${fact('Email', lead.email)}${fact('Business', lead.business)}${fact('Website check', checked)}${fact('Received', when.full(lead.at))}${fact('Sent from', lead.page === '/account/new' ? 'Their account' : lead.page)}${lead.isSpam ? fact('Why it was filtered', (lead.spam || []).join(', ')) : ''}</dl></div>
   ${lead.isSpam ? html`<section class="panel"><h2>Is this a real person?</h2><p>Move it and it joins your enquiries.</p><form method="post" action="/admin/enquiries/${lead.id}/restore">${token(csrf)}<button class="btn" type="submit">Not spam</button></form></section>`
     : html`<form class="panel" method="post" action="/admin/enquiries/${lead.id}">${token(csrf)}
     <fieldset class="stages"><legend class="label">Where is this one?</legend>${STAGES.map((s) => html`<label class="chip chip--${s.id}"><input type="radio" name="stage" value="${s.id}"${s.id === lead.stage ? raw(' checked') : ''}><span>${s.label}</span></label>`)}</fieldset>
     <div class="row-field"><label class="label" for="note">Your note <span class="label__note">only you see this</span></label><textarea class="field" id="note" name="note" rows="4" maxlength="4000" placeholder="What you agreed, when to call back">${lead.note}</textarea></div>
     <button class="btn" type="submit" data-busy="Saving">Save</button></form>`}
 </div>
+${person ? html`<div class="talkbox">${thread({ messages, side: 'owner', them: firstName({ name: person.name }), action: `/admin/enquiries/${lead.id}/say`, csrf, empty: `${firstName({ name: person.name })} has an account and sees what you write here.` })}<p class="fine"><a href="/admin/clients/${person.id}">Open ${firstName({ name: person.name })}'s account</a></p></div>` : ''}
 <form class="erase" method="post" action="/admin/enquiries/${lead.id}/erase" data-sure="Erase this enquiry? This cannot be undone.">${token(csrf)}<button class="link" type="submit">Erase this enquiry</button></form>`;
   return shell({ title: lead.name, tab: 'enquiries', body, notice, fresh });
 }

@@ -1,5 +1,5 @@
 'use strict';
-/** Puts the site together: guards, files, pages, enquiries, the admin, then errors. */
+/** Puts the site together: guards, files, pages, enquiries, the admin, client accounts, then errors. */
 const express = require('express');
 const compression = require('compression');
 const guards = require('./guards');
@@ -7,6 +7,7 @@ const files = require('./files');
 const pages = require('./pages');
 const { api, form } = require('./api');
 const admin = require('./admin');
+const account = require('./account');
 const media = require('./media');
 
 const app = express();
@@ -21,6 +22,7 @@ app.use(pages.router);
 app.use('/api', api);
 app.use(form);
 app.use('/admin', admin);
+app.use('/account', account.router);
 
 app.use((req, res) => pages.notFound(res));
 
@@ -32,6 +34,9 @@ app.use((err, req, res, next) => {
   if (req.path.startsWith('/api/')) return res.status(status).json({ ok: false, message: status === 413 ? 'That message is too long.' : 'Something went wrong.' });
   return pages.serverError(res, status >= 400 && status < 600 ? status : 500);
 });
+
+// An offer that was being sent when the host stopped the app carries on now.
+if (process.env.NODE_ENV !== 'test') setTimeout(() => require('../features/offers').resume(), 4000).unref();
 
 try { pages.warm(); } catch (err) { console.error('[server] a page failed to render at start-up:', err); }
 

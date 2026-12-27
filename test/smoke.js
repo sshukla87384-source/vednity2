@@ -410,7 +410,7 @@ function request(base, method, pathname, body, headers = {}) {
   });
   test('wrong passwords are slowed down, and the owner can still get in', async () => {
     const guess = (password, headers = {}, email = ' owner@Example.com ') => request(base, 'POST', '/admin/login', form({ email, password, next: 'https://evil.example/admin' }), { ...same, ...headers });
-    for (let i = 0; i < 5; i += 1) assert.strictEqual((await guess(`guess number ${i}`)).status, 401);
+    for (let i = 0; i < 5; i += 1) assert.strictEqual((await guess(`guess number ${i}`)).status, i < 4 ? 401 : 429);
     assert.strictEqual((await guess(PASS)).status, 429, 'locked, even with the right password');
     await send('/admin/logout');
     assert.strictEqual((await see('/admin/work')).status, 303, 'signed out');
@@ -428,7 +428,7 @@ function request(base, method, pathname, body, headers = {}) {
     assert.strictEqual((await send('/admin/account/password', { old: PASS, password: 'a new long one 88', again: 'a new long one 88' })).headers.location, '/admin/account?done=password');
   });
 
-  test('the owner gets a copy of each enquiry and hears about sign-ins', async () => {
+  test('emails, client accounts, messages, offers and forgotten passwords', async () => {
     const sent = [];
     const post = require('net').createServer((socket) => {
       let inside = false; let text = ''; let to = [];
@@ -476,6 +476,119 @@ function request(base, method, pathname, body, headers = {}) {
     assert.deepStrictEqual(take().map((m) => m.to[0]).sort(), ['new@example.com', 'third@example.com']);
     const page = (await see('/admin/account')).text;
     for (const piece of ['Signed in', 'Blocked after 5 wrong tries', 'Wrong email or password', 'Sign-in email changed']) assert.ok(page.includes(piece), piece);
+
+    /* ----- clients: their own accounts, on the same stand-in mail server ----- */
+    const people = require('../src/features/people');
+    const offers = require('../src/features/offers');
+    const plain = (m) => m.text.split(/Content-Type: text\/html/)[0].replace(/=3D/g, '=').replace(/=\r?\n/g, '');
+    const client = () => {
+      const box = {}; let key = '';
+      const cookies = () => Object.entries(box).map(([k, v]) => `${k}=${v}`).join('; ');
+      const hold = (res) => { for (const line of res.headers['set-cookie'] || []) { const [pair] = line.split(';'); const at = pair.indexOf('='); box[pair.slice(0, at)] = pair.slice(at + 1); } return res; };
+      const open = (address) => request(base, 'GET', address, undefined, { Cookie: cookies() });
+      return {
+        box, open,
+        post: async (address, fields = {}) => { if (!key && !/login|join|reset/.test(address)) key = (/name="csrf" value="([^"]+)"/.exec((await open('/account/details')).text) || [])[1] || ''; return hold(await request(base, 'POST', address, form({ csrf: key, ...fields }), { ...same, Cookie: cookies() })); },
+        ask: async (address, fields) => hold(await request(base, 'POST', address, form(fields), { ...same, Cookie: cookies(), Accept: 'application/json' })),
+      };
+    };
+    const old = () => leads.issueToken(Date.now() - 30000);
+    // An enquiry sent earlier from the same address, by someone we cannot yet be sure about.
+    await leads.submit({ name: 'Asha Verma', email: 'asha@example.org', need: 'SEO', message: 'An older question', t: old() }); take();
+    const asha = client();
+    assert.strictEqual((await asha.open('/account')).headers.location, '/account/login');
+    assert.ok((await asha.ask('/account/join', { name: 'A', email: 'nope', password: 'short', t: old() })).json.errors.email);
+    assert.ok(/easy to guess/.test((await asha.ask('/account/join', { name: 'Asha Verma', email: 'asha@example.org', password: 'asha12345!', t: old() })).json.errors.password));
+    const joined = await asha.ask('/account/join', { name: 'asha verma', email: 'Asha@Example.org', phone: '98765 11111', password: 'blue kite 9 roofs', offers: 1, t: old() });
+    assert.ok(joined.json.ok && joined.json.next === '/account' && /Welcome, Asha/.test(joined.json.hello.title), JSON.stringify(joined.json));
+    let post2 = take();
+    const welcome = post2.find((m) => m.to[0] === 'asha@example.org');
+    assert.ok(/Subject: Welcome to Vednity, Asha/.test(welcome.text) && /text\/html/.test(welcome.text));
+    assert.ok(post2.some((m) => m.to[0] === 'owner@example.com' && /New account: Asha Verma/.test(m.text)), 'the owner hears about it');
+    assert.ok(!fs.readdirSync(path.join(dataDir, 'people')).some((name) => fs.readFileSync(path.join(dataDir, 'people', name), 'utf8').includes('blue kite')), 'only a hash is kept');
+    assert.ok(/already an account/.test((await client().ask('/account/join', { name: 'Someone Else', email: 'asha@example.org', password: 'another good one 5', t: old() })).json.errors.email));
+    assert.ok(!(await asha.open('/account')).text.includes('An older question'), 'an unconfirmed address opens nothing');
+
+    const thief = client();
+    await thief.ask('/account/join', { name: 'Tara Rao', email: 'tara@example.org', password: 'seven green doors', t: old() }); take();
+    const key = /#key=([a-f0-9]{12}\.[\w-]+)/.exec(plain(welcome))[1];
+    assert.strictEqual((await thief.post('/account/confirm', { key })).status, 422, 'a link confirms only the account it was made for');
+    assert.strictEqual((await asha.post('/account/confirm', { key })).headers.location, '/account?done=confirmed');
+    assert.ok((await asha.open('/account')).text.includes('An older question'));
+
+    await asha.post('/account/new', { need: 'Website', message: 'A shop for handmade lamps' });
+    const mine = leads.list().find((l) => l.message === 'A shop for handmade lamps');
+    assert.strictEqual(mine.phone, '+91 98765 11111');
+    assert.ok(!(await thief.open('/account')).text.includes('lamps'));
+    assert.strictEqual((await thief.open(`/account/requests/${mine.id}`)).headers.location, '/account', 'nobody opens another person\'s request');
+    await thief.post(`/account/requests/${mine.id}`, { message: 'let me in' });
+    assert.strictEqual(leads.thread(mine.id).length, 0);
+    for (const address of ['/admin', '/admin/clients']) assert.strictEqual((await asha.open(address)).status, 303, 'a client is not the owner');
+    take();
+    await asha.post(`/account/requests/${mine.id}`, { message: 'Photos too?' });
+    assert.ok(take().some((m) => m.to[0] === 'owner@example.com' && /Photos too\?/.test(m.text)));
+    await send(`/admin/enquiries/${mine.id}`, { note: 'SECRET NOTE' });
+    await send(`/admin/enquiries/${mine.id}/say`, { message: 'Yes, in <January>' });
+    assert.ok(take().some((m) => m.to[0] === 'asha@example.org' && /Vednity answered you/.test(m.text)));
+    const seen = (await asha.open(`/account/requests/${mine.id}`)).text;
+    assert.ok(seen.includes('Yes, in &lt;January&gt;') && seen.includes('In conversation') && !seen.includes('SECRET NOTE'), 'the owner\'s note stays private');
+
+    /* Offers go once, only to people who asked and confirmed, and stop when asked. */
+    await send('/admin/offers', { subject: 'Ten off', title: 'Ten off this week', text: 'Order this week and we take ten percent off.', url: 'vednity.in/contact' });
+    const [draft] = offers.all(); take();
+    assert.strictEqual((await see(`/admin/offers/${draft.id}/view`)).headers['content-security-policy'].includes('unsafe-inline'), true);
+    await send(`/admin/offers/${draft.id}/send`);
+    for (let i = 0; i < 40 && offers.get(draft.id).state !== 'sent'; i += 1) await new Promise((resolve) => setTimeout(resolve, 50));
+    offers.resume(); await send(`/admin/offers/${draft.id}/send`);
+    const out = take();
+    assert.deepStrictEqual(out.map((m) => m.to[0]), ['asha@example.org'], 'Tara did not ask for offers');
+    assert.ok(/List-Unsubscribe-Post: List-Unsubscribe=One-Click/.test(out[0].text));
+    const stop = /Stop them: https:\/\/vednity\.in(\/account\/stop\?p=[a-f0-9]+&k=[\w-]+)/.exec(plain(out[0]))[1];
+    assert.strictEqual((await request(base, 'POST', stop.replace(/k=./, 'k=~'), 'x=1')).status, 400, 'a made-up link does nothing');
+    assert.strictEqual((await request(base, 'POST', stop, 'List-Unsubscribe=One-Click')).status, 200, 'mail programs can press it');
+    assert.strictEqual(people.wantOffers().length, 0);
+
+    /* Forgotten passwords: the same answer for everyone, a link that works once. */
+    const unknown = await request(base, 'POST', '/account/forgot', form({ email: 'nobody@example.org' }), same);
+    const known = await request(base, 'POST', '/account/forgot', form({ email: 'asha@example.org' }), same);
+    assert.strictEqual(unknown.text, known.text);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const code = /#key=([a-f0-9]{12}\.[\w-]+)/.exec(plain(take().find((m) => m.to[0] === 'asha@example.org')))[1];
+    const elsewhere = client();
+    assert.ok((await elsewhere.ask('/account/reset', { key: code, password: 'three red boats', again: 'three red boats' })).json.ok);
+    assert.strictEqual((await client().ask('/account/reset', { key: code, password: 'four red boats', again: 'four red boats' })).status, 422, 'once');
+    assert.strictEqual((await asha.open('/account')).status, 303, 'other devices are signed out');
+    const visitor = client();
+    assert.strictEqual((await visitor.ask('/account/login', { email: 'asha@example.org', password: 'blue kite 9 roofs' })).status, 401);
+    const short = await visitor.ask('/account/login', { email: 'asha@example.org', password: 'three red boats', next: 'https://evil.example' });
+    assert.ok(short.json.ok && short.json.next === '/account' && short.headers['set-cookie'].some((line) => /^vednity-client=/.test(line) && !/Max-Age/.test(line)), 'without "keep me signed in" the cookie ends with the browser');
+    for (let i = 0; i < 5; i += 1) await client().ask('/account/login', { email: 'asha@example.org', password: `no ${i}` });
+    const held = await client().ask('/account/login', { email: 'tara@example.org', password: 'seven green doors' });
+    assert.ok(held.status === 429 && held.json.wait > 0);
+
+    /* The owner's side, and leaving. */
+    const { id } = people.all().find((x) => x.email === 'asha@example.org');
+    assert.ok((await see('/admin/clients')).text.includes('Asha Verma') && (await see(`/admin/clients/${id}`)).text.includes('A shop for handmade lamps'));
+    assert.ok(/account\/reset#key=/.test((await send(`/admin/clients/${id}/link`)).text));
+    await send(`/admin/clients/${id}/block`);
+    assert.strictEqual((await visitor.open('/account')).status, 303, 'closed by the owner');
+    await send(`/admin/clients/${id}/open`);
+    assert.strictEqual((await thief.post('/account/erase', { gone: 'wrong one' })).status, 422);
+    fs.rmSync(path.join(dataDir, 'people-attempts.json'), { force: true });
+    assert.strictEqual((await thief.post('/account/erase', { gone: 'seven green doors' })).headers.location, '/');
+    assert.ok(!people.all().some((x) => x.email === 'tara@example.org'));
+
+    /* The owner's own link for a forgotten password. */
+    take();
+    await request(base, 'POST', '/admin/forgot', form({ email: 'asha@example.org' }), same);
+    await request(base, 'POST', '/admin/forgot', form({ email: 'third@example.com' }), same);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const mailed = take().filter((m) => /Choose a new Vednity password/.test(m.text));
+    assert.deepStrictEqual(mailed.map((m) => m.to[0]), ['third@example.com'], 'only the owner gets one');
+    const ownerCode = /admin\/reset#key=([\w-]+)/.exec(plain(mailed[0]))[1];
+    assert.strictEqual((await request(base, 'POST', '/admin/reset', form({ key: ownerCode, password: 'nine tall ships', again: 'nine tall ships' }), { ...same, Accept: 'application/json' })).json.ok, true);
+    assert.strictEqual((await see('/admin')).status, 303, 'the old session is gone');
+
     // A dead mail server must not lose an enquiry or an answer.
     await new Promise((resolve) => post.close(resolve));
     assert.strictEqual((await leads.submit({ name: 'Late Person', phone: '9876543210', t: leads.issueToken(Date.now() - 30000) })).ok, true);

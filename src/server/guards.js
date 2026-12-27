@@ -59,7 +59,7 @@ const headersFor = (ga4, metaPixel) => {
 };
 const made = new Map();
 function headers(req, res, next) {
-  const { ga4, metaPixel } = req.path.startsWith('/admin') ? {} : settings.analytics;
+  const { ga4, metaPixel } = /^\/(admin|account)(\/|$)/.test(req.path) ? {} : settings.analytics;
   const key = `${Boolean(ga4)} ${Boolean(metaPixel)}`;
   if (!made.has(key)) made.set(key, headersFor(Boolean(ga4), Boolean(metaPixel)));
   return made.get(key)(req, res, next);

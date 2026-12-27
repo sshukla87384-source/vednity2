@@ -109,4 +109,4 @@ function toFront(id) {
 }
 
 refresh();
-module.exports = { refresh, version: () => version, save, remove, toFront, all: () => saved, get: (id) => saved.find((p) => p.id === id), published: () => saved.filter((p) => p.published && p.image), inspect };
+module.exports = { savePicture, removePicture, refresh, version: () => version, save, remove, toFront, all: () => saved, get: (id) => saved.find((p) => p.id === id), published: () => saved.filter((p) => p.published && p.image), inspect };

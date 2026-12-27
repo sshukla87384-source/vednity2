@@ -20,6 +20,8 @@
 .top__nav a { text-decoration: none; padding: 0.5rem 0; background: linear-gradient(var(--ink), var(--ink)) 0 calc(100% - 0.2rem) / 0 2px no-repeat; transition: background-size 0.35s var(--out); }
 .top__nav a:hover, .top__nav a[aria-current] { background-size: 100% 2px; }
 .top__menu { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; text-decoration: none; padding: 0.6rem 0 0.6rem 0.6rem; }
+.top__person { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.6rem 0.2rem; font-weight: 500; text-decoration: none; } .top__person .icon { width: 1.6rem; height: 1.6rem; }
+@media (max-width: 859px) { .top__person span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .top__row { gap: 0.9rem; } }
 .btn.top__cta { display: none; }
 @media (min-width: 860px) { .top__row { height: 5rem; } .top__nav ul { display: flex; } .top__menu[data-menu-open] { display: none; } .btn.top__cta { display: inline-flex; } }
 

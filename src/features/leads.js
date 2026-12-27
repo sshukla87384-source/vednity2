@@ -7,13 +7,15 @@
  * outside the app folder, so they survive redeploys:
  *   leads.jsonl  real enquiries, one JSON object per line
  *   spam.jsonl   submissions that looked automated
- *   notes.json   what the owner did with each one in the admin: its stage and a private note
+ *   notes.json   what happened to each one since: its stage, the owner's private note, the last message
+ *   threads/     messages between the client and the owner, one file per enquiry
  */
 const crypto = require('crypto');
 const os = require('os');
 const { site, settings, whatsappLink } = require('../config');
 const { needs } = require('../content');
 const mail = require('./mail');
+const mails = require('../mails');
 const store = require('./store');
 
 const { append } = store;
@@ -43,7 +45,7 @@ function tokenAge(token, now = Date.now()) {
 
 const clean = (value, max) => String(value === undefined || value === null ? '' : value)
   // eslint-disable-next-line no-control-regex
-  .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+  .replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
   .trim()
   .slice(0, max);
 
@@ -93,35 +95,20 @@ function spamCheck(lead, body = {}) {
 
 /* ---------- Email ---------- */
 
-function describe(lead) {
-  return [
-    `Name: ${lead.name}`,
-    lead.phone && `Phone: ${lead.phone}`,
-    lead.email && `Email: ${lead.email}`,
-    lead.business && `Business: ${lead.business}`,
-    `Needs: ${lead.need}`,
-    lead.checkedSite && `Website check: ${lead.checkedSite} (${lead.checkedScore || 'no score'})`,
-    lead.message && `\n${lead.message}`,
-  ].filter(Boolean).join('\n');
-}
-
 /** A copy of the enquiry for the owner. Replying to it writes to the person who asked. */
-const notify = (lead, id) => mail.send({
-  replyTo: lead.email,
-  subject: `New enquiry: ${lead.name} (${lead.need})`,
-  text: `${describe(lead)}\n\nOpen it: ${site.origin}/admin/enquiries/${id}\nSent from ${site.origin}${lead.page || '/'}`,
-});
+const notify = (lead, id) => mail.send({ ...mails.enquiry(lead, id), replyTo: lead.email });
 
 /* ---------- Public API ---------- */
 
 /**
  * @returns {Promise<{ok: boolean, errors?: object, whatsapp?: string}>}
  */
-async function submit(body, { ip = '' } = {}) {
+async function submit(body, { ip = '', account = '' } = {}) {
   const { lead, errors, ok } = validate(body);
   if (!ok) return { ok: false, errors };
 
-  const spam = spamCheck(lead, body);
+  // Someone who is signed in has already shown they are a person.
+  const spam = account ? { reasons: [], isSpam: false } : spamCheck(lead, body);
   const id = crypto.randomBytes(5).toString('hex');
   const record = {
     id,
@@ -130,6 +117,7 @@ async function submit(body, { ip = '' } = {}) {
     // A short one-way hash: enough to spot repeat senders without keeping the address.
     sender: ip ? crypto.createHmac('sha256', secret).update(ip).digest('hex').slice(0, 12) : '',
     spam: spam.reasons,
+    ...(account ? { account } : {}),
   };
 
   await append(spam.isSpam ? 'spam.jsonl' : 'leads.jsonl', record);
@@ -200,6 +188,7 @@ function mark(id, { stage, note }) {
 function erase(ids) {
   const gone = [...store.takeLines('leads.jsonl', ids), ...store.takeLines('spam.jsonl', ids)];
   const notes = store.readJson(NOTES, {});
+  ids.forEach((id) => store.remove(threadOf(id)));
   if (ids.some((id) => notes[id])) { for (const id of ids) delete notes[id]; store.writeJson(NOTES, notes); }
   return gone.length;
 }
@@ -209,4 +198,25 @@ async function notSpam(id) {
   return Boolean(record);
 }
 
-module.exports = { submit, validate, spamCheck, issueToken, tokenAge, rateLimiter, STAGES, list, find, mark, erase, notSpam };
+/* ---------- Messages about one enquiry, between a client with an account and the owner ---------- */
+
+const threadOf = (id) => `threads/${id}.jsonl`;
+const thread = (id) => store.readLines(threadOf(id));
+const note = (id, change) => { const notes = store.readJson(NOTES, {}); store.writeJson(NOTES, { ...notes, [id]: { ...notes[id], ...change } }); };
+async function say(id, from, words) {
+  const message = { at: new Date().toISOString(), from, text: clean(words, 3000) };
+  if (!message.text) return null;
+  await append(threadOf(id), message);
+  note(id, { last: message, [from === 'owner' ? 'ownerSaw' : 'clientSaw']: message.at });
+  return message;
+}
+/** Is the newest message from the other side, and not read yet? */
+const unread = (lead, side) => Boolean(lead.last && lead.last.from !== side && lead.last.at > (lead[`${side}Saw`] || ''));
+const saw = (lead, side) => { if (unread(lead, side)) note(lead.id, { [`${side}Saw`]: lead.last.at }); };
+
+/** Requests a client may see: those sent while signed in, and older ones from an address they have confirmed. */
+const belongs = (lead, person) => lead.account === person.id || (person.verified && !lead.account && Boolean(lead.email) && lead.email === person.email);
+const ofPerson = (person) => list().filter((lead) => belongs(lead, person));
+const detach = (account) => ['leads.jsonl', 'spam.jsonl'].forEach((name) => store.editLines(name, (lead) => { if (lead.account !== account) return null; const { account: gone, ...rest } = lead; return rest; }));
+
+module.exports = { thread, say, unread, saw, ofPerson, detach, submit, validate, spamCheck, issueToken, tokenAge, rateLimiter, STAGES, list, find, mark, erase, notSpam };

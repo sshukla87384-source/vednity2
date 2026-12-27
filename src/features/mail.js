@@ -1,7 +1,8 @@
 'use strict';
-/** Sends email to the owner through the mailbox saved in the admin (or in hPanel). Plain text only. */
-const { site, settings } = require('../config');
+/** Sends email through the mailbox saved in the admin (or in hPanel). What the emails say and how they look is in src/mails. */
+const { settings } = require('../config');
 const details = require('./details');
+const mails = require('../mails');
 
 let transporter = null;
 let builtFor = '';
@@ -29,12 +30,12 @@ function mailer() {
 }
 
 /** Resolves to true when the mail server has taken the message, and never throws. */
-async function send({ to, subject, text, replyTo }) {
+async function send({ to, subject, text, html, replyTo, headers }) {
   const transport = mailer();
   if (!transport) return false;
   const { smtp } = settings;
   try {
-    await transport.sendMail({ from: `"Vednity website" <${smtp.from}>`, to: to || smtp.to, replyTo: replyTo || undefined, subject, text });
+    await transport.sendMail({ from: `"Vednity" <${smtp.from}>`, to: to || smtp.to, replyTo: replyTo || undefined, subject, text, html, headers });
     return true;
   } catch (err) {
     console.error('[mail] not sent:', err && err.code, err && err.responseCode);
@@ -54,7 +55,7 @@ async function test() {
   if (!transport) return { ok: false, message: 'Save the mailbox and its password first.' };
   const { smtp } = settings;
   try {
-    await transport.sendMail({ from: `"Vednity website" <${smtp.from}>`, to: smtp.to, subject: 'Your website can email you', text: `This is a test from ${site.origin}/admin.\n\nFrom now on you get a copy of every new enquiry, and a note when someone signs in to your admin.` });
+await transport.sendMail({ from: `"Vednity" <${smtp.from}>`, to: smtp.to, ...mails.test() });
     return { ok: true, message: `Sent to ${smtp.to}. If it is not there in a minute, look in spam.` };
   } catch (err) {
     console.error('[mail] test failed:', err && err.code, err && err.responseCode);

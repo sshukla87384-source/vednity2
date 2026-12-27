@@ -20,6 +20,7 @@ module.exports = {
           list: [
             'Enquiry form: your name, your phone or WhatsApp number, your email address if you give one, your business name or website if you give one, the service you chose, and your message.',
             'Website check: the website address you type and the results of the check. If you then ask for a full audit, that address and score are attached to your enquiry.',
+            'Account, if you make one: your name, email address, phone number if you give one, whether you want offers, and the messages you write to us in it. Your password is stored only in a scrambled form that we cannot read.',
             'WhatsApp, phone and email: if you contact us there, we receive whatever you send through those services.',
             'Server logs: your IP address, browser type, the page requested and the time. Our hosting provider keeps these for security. We also keep a record, for up to 90 days, of attempts to open the private page where our own team signs in.',
           ],
@@ -29,6 +30,8 @@ module.exports = {
           title: 'Why we use it',
           list: [
             'To reply to your enquiry and prepare the audit or quote you asked for.',
+            'To run your account: signing you in, showing your requests, and emailing you a welcome, our answers and links you ask for.',
+            'To send you offers by email, only if you ticked the box for them. Every offer has a link that stops them at once.',
             'To do the work, if you become a client.',
             'To keep the website secure and to stop spam and abuse.',
           ],
@@ -40,7 +43,7 @@ module.exports = {
         },
         {
           title: 'Cookies and tracking',
-          body: ['This website works without cookies. If we use analytics or advertising tools, a notice asks you first and nothing loads until you agree. The cookie policy on this site has the detail.'],
+          body: ['This website works without cookies unless you sign in to an account, which needs one to keep you signed in. If we use analytics or advertising tools, a notice asks you first and nothing loads until you agree. The cookie policy on this site has the detail.'],
         },
         {
           title: 'Who else handles your details',
@@ -51,11 +54,15 @@ module.exports = {
         },
         {
           title: 'Where it is kept, and for how long',
-          body: ['Enquiries are stored on servers run by our hosting provider, which may be outside India. We keep them while we are in conversation with you, and afterwards only for as long as business and tax records require. Then we delete them.'],
+          body: ['Enquiries are stored on servers run by our hosting provider, which may be outside India. We keep them while we are in conversation with you, and afterwards only for as long as business and tax records require. Then we delete them. You can close your account yourself, under Details, and it is erased at once. Requests you sent before that stay as enquiries until you ask us to erase them.'],
         },
         {
           title: 'How we protect it',
           body: ['The website is served over an encrypted connection. Enquiry files are kept outside the public part of the server, and only the people who need them can open them.'],
+        },
+        {
+          title: 'Emails you can expect',
+          body: ['If you make an account, we email you a welcome, answers to your requests, and links you ask for. Offers come only if you ticked the box for them and confirmed your address. An enquiry alone never puts you on a mailing list.'],
         },
         {
           title: 'Children',
@@ -94,6 +101,10 @@ module.exports = {
         {
           title: 'The website check',
           body: ['The check reads the public page at the address you enter, the way a visitor\'s browser would, and reports what it finds. You can run it on your own website or compare it with another public website. It is automated, it can be wrong, and it is provided as it is, without any warranty. It is not a full audit.'],
+        },
+        {
+          title: 'Accounts',
+          body: ['You can make an account to follow your requests and write to us. Use your own details, keep your password to yourself, and tell us if you think someone else has used it. We may close an account that is used to send spam or to harm others. You can close yours at any time.'],
         },
         {
           title: 'Enquiries and quotes',
@@ -207,13 +218,13 @@ module.exports = {
       slug: 'cookies',
       nav: 'Cookies',
       heading: 'Cookie policy.',
-      intro: 'The short version: this website works without cookies, and nothing is stored on your device to track you unless you say yes.',
+      intro: 'The short version: this website works without cookies unless you sign in, and nothing is stored on your device to track you unless you say yes.',
       metaTitle: 'Cookie policy | Vednity',
-      metaDescription: 'The Vednity website works without cookies. Visit counting is switched on only if you allow it, and you can change your mind at any time.',
+      metaDescription: 'The Vednity website works without cookies unless you sign in to an account. Visit counting is switched on only if you allow it, and you can change your mind at any time.',
       sections: [
         {
           title: 'What is stored by default',
-          body: ['Nothing. The pages, the website check and the enquiry form all work without cookies. The only cookies we set ourselves are on the private page where our own team signs in.'],
+          body: ['Nothing. The pages, the website check and the enquiry form all work without cookies. If you sign in to an account, we set two cookies of our own: one keeps you signed in, for 30 days at most, and one lets us recognise this device, so that a stranger guessing passwords cannot lock you out. Neither is used to follow what you do.'],
         },
         {
           title: 'What changes if you allow visit counting',

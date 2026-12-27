@@ -32,7 +32,7 @@ function dir() {
 }
 const file = (name) => path.join(dir(), name);
 
-const append = (name, record) => fs.promises.appendFile(file(name), `${JSON.stringify(record)}\n`, { mode: 0o600 });
+const append = (name, record) => { fs.mkdirSync(path.dirname(file(name)), { recursive: true, mode: 0o700 }); return fs.promises.appendFile(file(name), `${JSON.stringify(record)}\n`, { mode: 0o600 }); };
 
 function write(name, content) {
   const target = file(name);
@@ -77,6 +77,32 @@ function takeLines(name, ids) {
   return taken;
 }
 
+/** Makes a small file that only one request can make. False when it is there already. */
+function claim(name, content) {
+  fs.mkdirSync(path.dirname(file(name)), { recursive: true, mode: 0o700 });
+  try { fs.writeFileSync(file(name), content, { flag: 'wx', mode: 0o600 }); return true; } catch (err) { if (err.code === 'EEXIST') return false; throw err; }
+}
+const remove = (name) => fs.rmSync(file(name), { force: true });
+const readText = (name) => { try { return fs.readFileSync(file(name), 'utf8'); } catch { return ''; } };
+const names = (folderName) => { try { return fs.readdirSync(file(folderName)); } catch { return []; } };
+
+/** Changes some lines of a file. `change` returns a new record, or nothing to leave the line as it is. */
+function editLines(name, change) {
+  let text;
+  try { text = fs.readFileSync(file(name), 'utf8'); } catch { return 0; }
+  let edited = 0;
+  const lines = text.split('\n').filter(Boolean).map((line) => {
+    let record = null;
+    try { record = JSON.parse(line); } catch { return line; }
+    const next = change(record);
+    if (!next) return line;
+    edited += 1;
+    return JSON.stringify(next);
+  });
+  if (edited) write(name, `${lines.join('\n')}\n`);
+  return edited;
+}
+
 const changedAt = (name) => { try { return fs.statSync(file(name)).mtimeMs; } catch { return 0; } };
 
-module.exports = { dir, file, append, write, writeJson, readJson, readLines, takeLines, changedAt, isDurable: () => { dir(); return durable; } };
+module.exports = { dir, file, append, write, writeJson, readJson, readLines, takeLines, editLines, claim, remove, readText, names, changedAt, isDurable: () => { dir(); return durable; } };

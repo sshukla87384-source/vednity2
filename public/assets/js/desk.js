@@ -1,16 +1,5 @@
-/** Small conveniences for the admin. Only adding a picture depends on this file. */
+/** Small conveniences for the private pages. Only adding a picture depends on this file. */
 import { $, $$, busy } from './tools.js';
-
-/* The setup link carries its key after the #, which browsers never send to a server or write in a log. */
-const setup = $('[data-setup]');
-if (setup) {
-  const take = () => {
-    const key = new URLSearchParams(window.location.hash.slice(1)).get('key'); if (!key) return;
-    $('[name="key"]', setup).value = key; $('[data-key-row]', setup).hidden = true;
-    window.history.replaceState(null, '', window.location.pathname);
-  };
-  take(); window.addEventListener('hashchange', take);
-}
 
 $$('[data-show]').forEach((button) => {
   const field = document.getElementById(button.dataset.show); button.hidden = false;
