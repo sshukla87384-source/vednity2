@@ -80,7 +80,7 @@ ${p('It works for 10 minutes.', 'font-weight:600')}${login && from ? facts([['De
   };
 };
 /** Where the client finds this request: their account at vednity.com, which shows the requests of both websites. */
-const inAccount = (lead) => `${site.accounts}/requests/in-${lead.id}`;
+const inAccount = (lead) => `${site.accounts}/requests/in-${lead.id}?from=in`;
 const ownerWrote = (lead, person, words) => ({
   subject: 'Vednity answered you',
   text: lines(`Hi ${first(person.name)},`, '', words, '', `Answer: ${inAccount(lead)}`),

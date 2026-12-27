@@ -16,6 +16,10 @@ module.exports = {
           body: ['Vednity is a digital marketing agency that works with clients across India and abroad. Our office is in Lucknow, Uttar Pradesh, India. We decide how the details described here are used, and we are the people to write to about them.'],
         },
         {
+          title: 'Two websites, one brand',
+          body: ['vednity.in and vednity.com are both Vednity: the same brand, the same team and the same office. Clients of both websites sign in on one page, vednity.com/account, and one account works for both. When you press "Account" here, that page opens in the colours of this website. It is still our own page, and your details stay with us.'],
+        },
+        {
           title: 'What we collect, item by item',
           list: [
             'Enquiry form: your name, your phone or WhatsApp number, your email address if you give one, your business name or website if you give one, the service you chose, and your message.',
@@ -92,7 +96,7 @@ module.exports = {
       sections: [
         {
           title: 'What these terms cover',
-          body: ['These terms cover your use of this website. Work we do for clients is covered by a separate written agreement. Where the two differ, that agreement decides.'],
+          body: ['These terms cover your use of this website. Work we do for clients is covered by a separate written agreement. Where the two differ, that agreement decides.', 'vednity.in and vednity.com are two websites of the same brand, Vednity, run by the same team. Each has its own terms page. Both use the one client account described below.'],
         },
         {
           title: 'Using the website',
@@ -104,7 +108,7 @@ module.exports = {
         },
         {
           title: 'Accounts',
-          body: ['You can make an account to follow your requests and write to us. Use your own details, keep your password and the codes we email you to yourself, and tell us if you think someone else has used them. We may close an account that is used to send spam or to harm others. You can close yours at any time.'],
+          body: ['There is one Vednity account for vednity.in and vednity.com, and signing in always happens at vednity.com/account, whichever of the two websites you come from. We never ask for your password anywhere else.', 'You can make an account to follow your requests and write to us. Use your own details, keep your password and the codes we email you to yourself, and tell us if you think someone else has used them. We may close an account that is used to send spam or to harm others. You can close yours at any time.'],
         },
         {
           title: 'Enquiries and quotes',
@@ -224,7 +228,7 @@ module.exports = {
       sections: [
         {
           title: 'What is stored by default',
-          body: ['Nothing. The pages, the website check and the enquiry form all work without cookies. Accounts are at vednity.com. Its cookie policy lists the few that signing in needs.'],
+          body: ['No cookies. The pages, the website check and the enquiry form all work without them.', 'If you sign in to your account and come back here, your browser keeps your first name, so that the menu can greet you. It is kept in local storage, it is not a cookie, and signing out removes it.', 'Signing in happens at vednity.com/account, our page for both websites. The cookie policy there lists the few cookies that it needs.'],
         },
         {
           title: 'What changes if you allow visit counting',

@@ -64,3 +64,25 @@
   .foot__end { grid-template-columns: 1fr auto; align-items: center; }
 }
 .consent { position: fixed; z-index: 28; inset: auto 1rem 1rem; max-width: 27rem; padding: 1.2rem; display: grid; gap: 0.9rem; background: var(--paper); border-radius: 1.4rem; box-shadow: 0 0 0 1px var(--hair), 0 18px 50px rgb(13 11 22 / 0.18); }
+
+/* Going between vednity.in and the account at vednity.com: three colours and the tick close over the page
+   here, and open again over the page there. */
+.sweep { position: fixed; inset: 0; z-index: 90; pointer-events: none; overflow: hidden; }
+.sweep i { position: absolute; inset: -4vh -2vw; border-radius: 0 0 0 0 / 0; }
+.sweep i:nth-child(1) { background: #12b8ff; } .sweep i:nth-child(2) { background: #ff3f97; } .sweep i:nth-child(3) { background: #ffc913; } .sweep i:nth-child(4) { background: #fff; }
+.sweep svg { position: absolute; left: 50%; top: 50%; width: clamp(96px, 26vw, 150px); height: auto; translate: -50% -50%; overflow: visible; isolation: isolate; }
+.sweep path { mix-blend-mode: multiply; } .sweep path:nth-child(4) { mix-blend-mode: normal; }
+.sweep--shut { pointer-events: auto; }
+.sweep--shut i { transform: translateY(108%); animation: sweep-shut .42s cubic-bezier(.3, .75, .25, 1) forwards; }
+.sweep--shut i:nth-child(2) { animation-delay: .06s; } .sweep--shut i:nth-child(3) { animation-delay: .12s; } .sweep--shut i:nth-child(4) { animation-delay: .19s; }
+.sweep--shut svg { animation: sweep-tick .4s .3s cubic-bezier(.2, .9, .25, 1.3) backwards; }
+.sweep--open svg { animation: sweep-gone .3s .22s cubic-bezier(.5, 0, .8, .4) forwards; }
+.sweep--open i { animation: sweep-open .5s .3s cubic-bezier(.6, .05, .3, 1) forwards; }
+.sweep--open i:nth-child(3) { animation-delay: .36s; } .sweep--open i:nth-child(2) { animation-delay: .42s; } .sweep--open i:nth-child(1) { animation-delay: .48s; }
+.sweep--open { animation: sweep-end 0s 1.05s forwards; }
+@keyframes sweep-shut { from { transform: translateY(108%); } to { transform: none; } }
+@keyframes sweep-tick { from { transform: scale(.4) rotate(-14deg); opacity: 0; } }
+@keyframes sweep-gone { to { transform: scale(1.25) translateY(-30%); opacity: 0; } }
+@keyframes sweep-open { to { transform: translateY(-110%); } }
+@keyframes sweep-end { to { visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .sweep { display: none; } }

@@ -20,7 +20,7 @@ const header = (path) => html`<header class="top">
   <div class="wrap top__row">
     ${brand()}
     <nav class="top__nav" aria-label="Main"><ul>${NAV.map((n) => html`<li><a href="${n.href}"${current(n.href, path)}>${n.label}</a></li>`)}</ul></nav>
-    <a class="top__person" href="${site.accounts}">${icons.person}<span>Account</span></a>
+    <a class="top__person" href="${site.accounts}?from=in">${icons.person}<span>Account</span></a>
     <a class="btn btn--small top__cta" href="/contact"${current('/contact', path)}>Start a project</a>
     <a class="top__menu" href="#site-map" role="button" data-menu-open>${icons.menu}<span>Menu</span></a>
   </div>
@@ -29,7 +29,7 @@ const header = (path) => html`<header class="top">
 const menu = (path) => html`<dialog class="menu" data-menu aria-label="Menu">
   <div class="menu__top">${brand()}<button class="top__menu" type="button" data-menu-close>${icons.close}<span>Close</span></button></div>
   <nav class="menu__nav" aria-label="Menu">
-    <ul class="menu__main">${[...NAV, { href: '/contact', label: 'Start a project' }, { href: site.accounts, label: 'Your account' }].map((n) => html`<li><a href="${n.href}"${current(n.href, path)}>${n.label}</a></li>`)}</ul>
+    <ul class="menu__main">${[...NAV, { href: '/contact', label: 'Start a project' }, { href: `${site.accounts}?from=in`, label: 'Your account' }].map((n) => html`<li><a href="${n.href}"${current(n.href, path)}>${n.label}</a></li>`)}</ul>
     <div class="menu__groups">${c.groups.map((g) => html`<div class="menu__group menu__group--${g.id}"><p>${g.name}</p><ul>${g.slugs.map((slug) => html`<li><a href="/services/${slug}">${c.bySlug(slug).name}</a></li>`)}</ul></div>`)}</div>
   </nav>
 </dialog>`;
@@ -39,7 +39,7 @@ const footer = () => html`<footer class="foot" id="site-map">
     <div class="foot__grid">
       ${c.groups.map((g) => html`<div class="foot__col foot__col--${g.id}"><h2>${g.name}</h2><ul>${g.slugs.map((slug) => html`<li><a href="/services/${slug}">${c.bySlug(slug).name}</a></li>`)}</ul></div>`)}
       <div class="foot__col"><h2>Vednity</h2><ul>
-        <li><a href="/work">Work</a></li><li><a href="/services">Services</a></li><li><a href="/about">About</a></li><li><a href="/check">Free website check</a></li><li><a href="/contact">Contact</a></li><li><a href="${site.accounts}">Your account</a></li>
+        <li><a href="/work">Work</a></li><li><a href="/services">Services</a></li><li><a href="/about">About</a></li><li><a href="/check">Free website check</a></li><li><a href="/contact">Contact</a></li><li><a href="${site.accounts}?from=in">Your account</a></li>
       </ul></div>
       <div class="foot__col foot__col--reach"><h2>Reach us</h2><ul>
         <li><a href="${WA.general}" rel="noopener">WhatsApp</a></li>

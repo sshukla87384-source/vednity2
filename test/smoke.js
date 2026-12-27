@@ -498,8 +498,8 @@ function request(base, method, pathname, body, headers = {}) {
     const codeFor = (email) => { const got = sent.filter((m) => m.to[0] === email && /Subject: \d{6} /.test(m.text)).pop(); return got ? /Subject: (\d{6}) /.exec(got.text)[1] : ''; };
     const freshCounts = () => fs.rmSync(path.join(dataDir, 'codes-sent.json'), { force: true });
     const old = () => leads.issueToken(Date.now() - 30000);
-    for (const [address, to] of [['/account', ''], ['/account/login?next=/account', ''], ['/account/join', '/join'], ['/account/requests/0123456789', '/requests/in-0123456789']]) assert.strictEqual((await request(base, 'GET', address)).headers.location, `https://vednity.com/account${to}`, 'clients sign in at vednity.com');
-    assert.ok((await request(base, 'GET', '/')).text.includes('href="https://vednity.com/account"'));
+    for (const [address, to] of [['/account', ''], ['/account/login?next=/account', ''], ['/account/join', '/join'], ['/account/requests/0123456789', '/requests/in-0123456789']]) assert.strictEqual((await request(base, 'GET', address)).headers.location, `https://vednity.com/account${to}?from=in`, 'clients sign in at vednity.com');
+    assert.ok((await request(base, 'GET', '/')).text.includes('href="https://vednity.com/account?from=in"'));
     assert.strictEqual(people.all().length, 0);
     const now = new Date().toISOString();
     const person = (id, more) => ({ id, phone: '', company: '', at: now, password: { salt: 'x', hash: 'y' }, google: '', verified: true, blocked: false, offers: false, agreed: { terms: now, version: '27 December 2026' }, sessions: [{ id: 's' }], ...more });
