@@ -71,6 +71,9 @@
 .part { display: grid; gap: 1.6rem; padding-block: 2rem 2.6rem; border-top: 2px solid var(--ink); scroll-margin-top: 4.5rem; } .part > header { display: grid; gap: 0.7rem; align-content: start; justify-items: start; } .part .notice { margin: 0; }
 .pair { display: grid; gap: 1.5rem 1.1rem; } .pair--short { grid-template-columns: 1fr 1fr; max-width: 24rem; }
 
+.events li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.1rem 1rem; padding: 0.85rem 0; border-top: 1px solid var(--hair); } .events li:first-child { border-top: 0; padding-top: 0; }
+.events b { font-weight: 600; } .events time, .events span { color: var(--soft); font-size: 0.9375rem; } .events span { grid-column: 1 / -1; overflow-wrap: anywhere; } .events .is-alarm b { color: #b32600; }
+
 /* The door */
 .admin--door { padding: 0; background: var(--mist); } .admin--door .field { background: #fff; }
 .door { min-height: 100dvh; display: grid; align-content: center; justify-items: center; gap: 2.2rem; padding: 2rem 1.6rem 3rem; } .door .brand { margin: 0; } .door .brand__name { font-size: 2rem; } .door .brand__mark { width: 2.7rem; height: 2.7rem; }

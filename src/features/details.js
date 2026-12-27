@@ -168,7 +168,8 @@ function current() {
   const { mail } = saved;
   return {
     phone: site.phoneDisplay, whatsapp: phoneText(site.whatsapp), email: site.email, days: site.openDays, opens: site.opens, closes: site.closes, ...social,
-    kind: (mail && mail.kind) || 'hostinger', mail_user: (mail && mail.user) || '', mail_to: (mail && mail.to) || '', hasMail: Boolean(mail && mail.pass),
+    // Before a mailbox is saved, the form suggests the owner's own address.
+    kind: (mail && mail.kind) || (settings.adminEmail.endsWith('@gmail.com') ? 'gmail' : 'hostinger'), mail_user: (mail && mail.user) || settings.adminEmail, mail_to: (mail && mail.to) || '', hasMail: Boolean(mail && mail.pass),
     mailReady: Boolean(settings.smtp.user && settings.smtp.pass), mailGoesTo: settings.smtp.to,
     ga4: settings.analytics.ga4, meta_pixel: settings.analytics.metaPixel,
   };
@@ -176,4 +177,4 @@ function current() {
 
 refresh();
 
-module.exports = { DAYS, NETWORKS, MAIL_HOSTS, refresh, version: () => version, current, saveContact, saveMail, saveCounting, phoneDigits, link, text };
+module.exports = { DAYS, NETWORKS, MAIL_HOSTS, refresh, version: () => version, current, saveContact, saveMail, saveCounting, phoneDigits, isEmail, link, text };

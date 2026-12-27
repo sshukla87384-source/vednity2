@@ -7,6 +7,8 @@ const details = require('../features/details');
 const leads = require('../features/leads');
 const projects = require('../features/projects');
 const store = require('../features/store');
+const activity = require('../features/activity');
+const mail = require('../features/mail');
 const doors = require('../admin/door');
 const enquiries = require('../admin/enquiries');
 const work = require('../admin/work');
@@ -52,6 +54,8 @@ function welcome(res, result) {
   res.cookie(NAMES.session, result.token, { ...cookieBase, maxAge: result.maxAge });
   res.cookie(NAMES.device, result.device, { ...cookieBase, maxAge: 390 * 24 * 3600 * 1000 });
 }
+/** Writes it in the activity list, and emails the owner when it matters. */
+const note = (req, kind, more = {}) => activity.record(kind, { ip: req.ip, agent: req.headers['user-agent'], to: auth.email(), ...more }).catch((err) => console.error('[admin] activity:', err && err.message));
 const inside = (address) => (/^\/admin(\/[a-z0-9/-]*)?$/.test(String(address || '')) && !/^\/admin\/(login|logout|setup)/.test(address) ? address : '/admin');
 
 router.get('/login', (req, res) => {
@@ -60,8 +64,10 @@ router.get('/login', (req, res) => {
   return page(res, doors.signIn({ next: inside(req.query.next) }));
 });
 router.post('/login', small, guard(async (req, res) => {
-  const result = await auth.signIn({ password: req.body.password, ip: req.ip, agent: req.headers['user-agent'], device: cookies(req)[NAMES.device] });
-  if (!result.ok) return page(res, doors.signIn({ error: result.message, next: inside(req.body.next) }), result.status || 401);
+  const result = await auth.signIn({ email: req.body.email, password: req.body.password, ip: req.ip, agent: req.headers['user-agent'], device: cookies(req)[NAMES.device] });
+  if (result.wrong) await note(req, result.last ? 'locked' : 'wrong');
+  if (!result.ok) return page(res, doors.signIn({ error: result.message, next: inside(req.body.next), typed: String(req.body.email || '').slice(0, 120) }), result.status || 401);
+  await note(req, 'in');
   welcome(res, result);
   return go(res, inside(req.body.next));
 }));
@@ -73,6 +79,7 @@ router.post('/setup', small, guard(async (req, res) => {
   const result = await auth.setup({ key: req.body.key, password: req.body.password, again: req.body.again, ip: req.ip, agent: req.headers['user-agent'] });
   if (result.closed) return page(res, doors.closed(auth.setupState()), 410);
   if (!result.ok) return page(res, doors.setup({ error: { [result.field || 'password']: result.message }, key: String(req.body.key || '').slice(0, 300), again: auth.setupState().hasPassword }), 422);
+  await note(req, 'setup');
   welcome(res, result);
   return go(res, '/admin');
 }));
@@ -144,21 +151,29 @@ post('/site/mail', (req, res) => {
   const { kind, mail_user: user, mail_to: to } = req.body;
   return showSite(req, res, { errors: result.errors, typed: { kind, mail_user: user, mail_to: to } }, 422);
 });
-post('/site/mail/test', async (req, res) => showSite(req, res, { mailResult: await leads.testMail() }));
+post('/site/mail/test', async (req, res) => showSite(req, res, { mailResult: await mail.test() }));
 post('/site/counting', (req, res) => {
   const result = details.saveCounting(req.body);
   return result.ok ? go(res, '/admin/site?done=saved') : showSite(req, res, { errors: result.errors, typed: { ga4: req.body.ga4, meta_pixel: req.body.meta_pixel } }, 422);
 });
 
 /* Account */
-const showAccount = (req, res, errors, status = 200) => page(res, site.account({ ...base(req), errors, devices: auth.count(), days: auth.SESSION_DAYS }), status);
+const showAccount = (req, res, errors, status = 200, typed = {}) => page(res, site.account({ ...base(req), errors, typed, email: auth.email(), devices: auth.count(), days: auth.SESSION_DAYS, activity: activity.recent(), mailReady: details.current().mailReady }), status);
 router.get('/account', (req, res) => showAccount(req, res));
 post('/account/password', async (req, res) => {
   const result = await auth.changePassword({ ...req.body, token: req.token, ip: req.ip, device: cookies(req)[NAMES.device] });
+  if (result.ok) await note(req, 'password');
   return result.ok ? go(res, '/admin/account?done=password') : showAccount(req, res, { [result.field]: result.message }, 422);
 });
-post('/account/others', (req, res) => { auth.closeOthers(req.token); go(res, '/admin/account?done=others'); });
-post('/logout', (req, res) => { auth.close(req.token); res.clearCookie(NAMES.session, cookieBase); go(res, '/admin/login'); });
+post('/account/email', async (req, res) => {
+  const before = auth.email();
+  const result = await auth.changeEmail({ email: req.body.email, old: req.body.now, ip: req.ip, device: cookies(req)[NAMES.device] });
+  // Both addresses hear about it, so a stranger cannot move the admin quietly.
+  if (result.ok) await note(req, 'email', { to: [before, auth.email()], detail: `From ${before} to ${auth.email()}.` });
+  return result.ok ? go(res, '/admin/account?done=email') : showAccount(req, res, { [result.field]: result.message }, 422, { email: String(req.body.email || '').slice(0, 120) });
+});
+post('/account/others', async (req, res) => { auth.closeOthers(req.token); await note(req, 'others'); go(res, '/admin/account?done=others'); });
+post('/logout', async (req, res) => { auth.close(req.token); await note(req, 'out'); res.clearCookie(NAMES.session, cookieBase); go(res, '/admin/login'); });
 
 // Something that was erased, or an address that never existed.
 router.use((req, res) => go(res, '/admin'));

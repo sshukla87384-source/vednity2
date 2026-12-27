@@ -18,7 +18,7 @@ const site = {
   phoneDisplay: '+91 95699 99205',
   phoneLink: '+919569999205',
   whatsapp: '919569999205',
-  email: 'hello@vednity.com',
+  email: 'satyamshuklaofficial@gmail.com',
   city: 'Lucknow',
   region: 'Uttar Pradesh',
   postalCode: '226001',
@@ -57,6 +57,8 @@ const settings = {
     metaPixel: /^\d{8,20}$/.test(env.META_PIXEL_ID || '') ? env.META_PIXEL_ID : '',
   },
   formSecret: env.FORM_SECRET || '',
+  // Who signs in to /admin, until the owner changes it there.
+  adminEmail: (env.ADMIN_EMAIL || 'satyamshuklaofficial@gmail.com').toLowerCase(),
   // A one-time key that lets the owner choose the admin password. See features/auth.js.
   adminSetup: { key: env.ADMIN_SETUP_KEY || '', expires: env.ADMIN_SETUP_EXPIRES || '' },
 };

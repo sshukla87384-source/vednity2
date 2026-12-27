@@ -50,13 +50,17 @@ To get emails, open the admin, Site, Enquiries by email. The same can be set in 
 
 `/admin`: enquiries (stage, private note, reply on WhatsApp, download, spam), client projects, contact details, enquiry email, visit counting and the password.
 
+**Signing in.** With the owner's email and password. The email is `adminEmail` in `src/config.js` (or `ADMIN_EMAIL`) until it is changed in the admin, under Account.
+
 **First password.** Set `ADMIN_SETUP_KEY` (16 or more letters and numbers) in hPanel, then open `/admin/setup`. The link `/admin/setup#key=...` fills the key in; browsers do not send the part after `#` to a server. `ADMIN_SETUP_EXPIRES`, a date such as `2027-01-05`, closes it after that day. A key works once.
+
+**Emails to the owner.** Once a mailbox is saved, each enquiry is copied to it, and the sign-in address hears about sign-ins, five wrong tries in a row, and changes to the password or email. The same events are listed under Account for 90 days.
 
 **Forgotten password.** Put a new `ADMIN_SETUP_KEY` in hPanel and open `/admin/setup` again. Every device is signed out.
 
 **How it is protected.** Only a scrypt hash of the password is stored. Sessions last 30 days in a cookie scripts cannot read. Five wrong passwords stop that visitor for 15 minutes; a device that has signed in before keeps its own count, so nobody can lock the owner out. Forms are accepted only from this site and with a key tied to the session. Pages are never cached or indexed.
 
-On Hostinger the data folder is `domains/vednity.in/vednity-data`, beside `public_html`, where no web address reaches it. It holds `leads.jsonl`, `spam.jsonl`, `notes.json`, `site.json`, `projects.json`, `media/`, `admin.json`, `admin-attempts.json`. Back up this folder to back up everything the owner has entered.
+On Hostinger the data folder is `domains/vednity.in/vednity-data`, beside `public_html`, where no web address reaches it. It holds `leads.jsonl`, `spam.jsonl`, `notes.json`, `site.json`, `projects.json`, `media/`, `admin.json`, `admin-attempts.json`, `activity.jsonl`. Back up this folder to back up everything the owner has entered.
 
 ## The website check
 

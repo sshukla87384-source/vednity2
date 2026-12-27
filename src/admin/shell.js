@@ -19,6 +19,7 @@ const NOTICES = {
   published: 'Saved. It is on your Work page now.',
   hidden: 'Saved. Visitors cannot see it yet.',
   front: 'It is first on your Work page now.',
+  email: 'Saved. Use the new email the next time you sign in.',
   password: 'Password changed. Other devices are signed out.',
   others: 'Other devices are signed out.',
   mail: 'Mailbox saved. Send yourself a test to be sure.',

@@ -1,18 +1,19 @@
 'use strict';
 /**
- * Who may open the admin. One owner, one password.
+ * Who may open the admin. One owner, one email address and one password.
  *
  * The password is chosen in the browser with a one-time setup key (ADMIN_SETUP_KEY in the hosting
  * panel), so nobody else ever sees it. Only a scrypt hash is kept. A key works once; putting a new
  * one in the hosting panel is also the way back in when the password is forgotten.
  *
- * admin.json           { password, usedKeys, secret, sessions }
+ * admin.json           { email, password, usedKeys, secret, sessions }
  * admin-attempts.json  recent wrong passwords, on disk because the host stops the app when it is idle
  */
 const crypto = require('crypto');
 const { promisify } = require('util');
 const { settings } = require('../config');
 const store = require('./store');
+const { isEmail } = require('./details');
 
 const FILE = 'admin.json';
 const ATTEMPTS = 'admin-attempts.json';
@@ -30,6 +31,10 @@ const random = () => crypto.randomBytes(32).toString('base64url');
 
 const read = () => ({ usedKeys: [], sessions: [], ...store.readJson(FILE, {}) });
 const write = (state) => store.writeJson(FILE, state);
+
+/** The address the owner signs in with. */
+const email = () => read().email || settings.adminEmail;
+const tidy = (value) => String(value || '').trim().toLowerCase().slice(0, 120);
 
 /* ---------- The password ---------- */
 
@@ -67,7 +72,7 @@ function allowed(who, known) {
   // Counted before the password is looked at, so many guesses sent at once cannot slip past.
   recent[who] = [...mine, now];
   store.writeJson(ATTEMPTS, recent);
-  return { ok: true };
+  return { ok: true, last: mine.length + 1 === MAX_EACH };
 }
 function forgive(who) {
   const kept = store.readJson(ATTEMPTS, {});
@@ -143,13 +148,15 @@ async function setup({ key, password = '', again = '', ip, agent }) {
   return open({ ...state, password: kept, usedKeys: [...state.usedKeys, sha(settings.adminSetup.key)].slice(-20), secret: random(), sessions: [] }, agent);
 }
 
-async function signIn({ password, ip, agent, device }) {
+async function signIn({ email: typed, password, ip, agent, device }) {
   const state = read();
   if (!state.password) return { ok: false, message: 'No password has been set yet.' };
   const { who, known } = sender(state, ip, device);
   const gate = allowed(who, known);
-  if (!gate.ok) return { ok: false, status: 429, message: `Too many wrong passwords. Wait ${gate.minutes} ${gate.minutes === 1 ? 'minute' : 'minutes'} and try again.` };
-  if (!await matches(String(password || '').slice(0, 400), state.password)) return { ok: false, message: 'That password is not right.' };
+  if (!gate.ok) return { ok: false, status: 429, message: `Too many wrong tries. Wait ${gate.minutes} ${gate.minutes === 1 ? 'minute' : 'minutes'} and try again.` };
+  // Both are always checked, and the answer never says which one was wrong.
+  const rightPassword = await matches(String(password || '').slice(0, 400), state.password);
+  if (!same(tidy(typed), state.email || settings.adminEmail) || !rightPassword) return { ok: false, wrong: true, last: gate.last, message: 'That email or password is not right.' };
   forgive(who);
   return open(read(), agent);
 }
@@ -169,4 +176,17 @@ async function changePassword({ old, password = '', again = '', token, ip, devic
   return { ok: true };
 }
 
-module.exports = { setupState, setup, signIn, changePassword, session, close, closeOthers, count, SESSION_DAYS };
+async function changeEmail({ email: typed, old, ip, device }) {
+  const state = read();
+  const { who, known } = sender(state, ip, device);
+  const next = tidy(typed);
+  if (!isEmail(next)) return { ok: false, field: 'email', message: 'That email address looks incomplete.' };
+  const gate = allowed(who, known);
+  if (!gate.ok) return { ok: false, field: 'now', message: `Too many wrong passwords. Wait ${gate.minutes} minutes and try again.` };
+  if (!await matches(String(old || '').slice(0, 400), state.password)) return { ok: false, field: 'now', message: 'Your password is not right.' };
+  forgive(who);
+  write({ ...read(), email: next });
+  return { ok: true };
+}
+
+module.exports = { email, setupState, setup, signIn, changePassword, changeEmail, session, close, closeOthers, count, SESSION_DAYS };

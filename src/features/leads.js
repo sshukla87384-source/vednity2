@@ -13,7 +13,7 @@ const crypto = require('crypto');
 const os = require('os');
 const { site, settings, whatsappLink } = require('../config');
 const { needs } = require('../content');
-const details = require('./details');
+const mail = require('./mail');
 const store = require('./store');
 
 const { append } = store;
@@ -93,31 +93,6 @@ function spamCheck(lead, body = {}) {
 
 /* ---------- Email ---------- */
 
-let transporter = null;
-let builtFor = '';
-function mailer() {
-  details.refresh();
-  const { smtp } = settings;
-  if (!smtp.user || !smtp.pass || !smtp.to) return null;
-  // Built again when the mailbox is changed in the admin.
-  const key = JSON.stringify(smtp);
-  if (!transporter || builtFor !== key) {
-    // Loaded lazily so the site starts even if mail is never configured.
-    const nodemailer = require('nodemailer');
-    transporter = nodemailer.createTransport({
-      host: smtp.host,
-      port: smtp.port,
-      secure: smtp.secure,
-      auth: { user: smtp.user, pass: smtp.pass },
-      connectionTimeout: 12000,
-      greetingTimeout: 12000,
-      socketTimeout: 20000,
-    });
-    builtFor = key;
-  }
-  return transporter;
-}
-
 function describe(lead) {
   return [
     `Name: ${lead.name}`,
@@ -130,35 +105,12 @@ function describe(lead) {
   ].filter(Boolean).join('\n');
 }
 
-async function notify(lead, id) {
-  const transport = mailer();
-  if (!transport) return false;
-  const { smtp } = settings;
-  await transport.sendMail({
-    from: `"Vednity website" <${smtp.from}>`,
-    to: smtp.to,
-    replyTo: lead.email || undefined,
-    subject: `New enquiry: ${lead.name} (${lead.need})`,
-    text: `${describe(lead)}\n\nOpen it: ${site.origin}/admin/enquiries/${id}\nSent from ${site.origin}${lead.page || '/'}`,
-  });
-  return true;
-}
-
-/** Sends one email to the owner, so they know enquiries will arrive. Answers in words they can act on. */
-async function testMail() {
-  const transport = mailer();
-  if (!transport) return { ok: false, message: 'Save the mailbox and its password first.' };
-  const { smtp } = settings;
-  try {
-    await transport.sendMail({ from: `"Vednity website" <${smtp.from}>`, to: smtp.to, subject: 'Your website can email you', text: `This is a test from ${site.origin}/admin.\n\nNew enquiries will arrive here from now on.` });
-    return { ok: true, message: `Sent to ${smtp.to}. If it is not there in a minute, look in spam.` };
-  } catch (err) {
-    console.error('[leads] test email failed:', err && err.code, err && err.responseCode);
-    if (err && err.code === 'EAUTH') return { ok: false, message: 'The mail server refused the sign-in. Check the mailbox address and its password.' };
-    if (err && ['ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'EDNS'].includes(err.code)) return { ok: false, message: 'The mail server did not answer. Try again in a few minutes.' };
-    return { ok: false, message: 'The mail server would not send it. Check that the mailbox exists and can send email.' };
-  }
-}
+/** A copy of the enquiry for the owner. Replying to it writes to the person who asked. */
+const notify = (lead, id) => mail.send({
+  replyTo: lead.email,
+  subject: `New enquiry: ${lead.name} (${lead.need})`,
+  text: `${describe(lead)}\n\nOpen it: ${site.origin}/admin/enquiries/${id}\nSent from ${site.origin}${lead.page || '/'}`,
+});
 
 /* ---------- Public API ---------- */
 
@@ -182,8 +134,8 @@ async function submit(body, { ip = '' } = {}) {
 
   await append(spam.isSpam ? 'spam.jsonl' : 'leads.jsonl', record);
   if (!spam.isSpam) {
-    notify(lead, id).catch((err) => console.error('[leads] email failed:', err && err.message));
     console.log(`[leads] new enquiry ${id} (${lead.need})`);
+    await mail.briefly(notify(lead, id));
   } else {
     console.log(`[leads] filtered as spam ${id}: ${spam.reasons.join(', ')}`);
   }
@@ -257,4 +209,4 @@ async function notSpam(id) {
   return Boolean(record);
 }
 
-module.exports = { submit, validate, spamCheck, issueToken, tokenAge, rateLimiter, testMail, STAGES, list, find, mark, erase, notSpam };
+module.exports = { submit, validate, spamCheck, issueToken, tokenAge, rateLimiter, STAGES, list, find, mark, erase, notSpam };

@@ -2,6 +2,7 @@
 /** Contact details, enquiry email, visit counting. And the owner's own account. */
 const { html, raw, shell, token, problem, input, passwordInput } = require('./shell');
 const { DAYS, NETWORKS, MAIL_HOSTS } = require('../features/details');
+const when = require('./when');
 
 function site({ values: v, errors = {}, notice, mailResult, fresh, csrf }) {
   const phoneAttrs = 'inputmode="tel" maxlength="30" autocomplete="off" required';
@@ -19,7 +20,7 @@ ${bad ? html`<p class="notice notice--bad" role="alert">Not saved yet. Check the
   <button class="btn" type="submit" data-busy="Saving">Save contact details</button>
 </form></section>
 
-<section class="part" id="email"><header><h2 class="big">Enquiries by email</h2><p class="fine">${v.mailReady ? html`On. New enquiries go to <b>${v.mailGoesTo}</b>.` : 'Off. Enquiries are kept here, but nothing tells you when one arrives.'}</p>
+<section class="part" id="email"><header><h2 class="big">Emails to you</h2><p class="fine">${v.mailReady ? html`On. A copy of each enquiry goes to <b>${v.mailGoesTo}</b>, and sign-in alerts go to your sign-in email.` : 'Off. Save a mailbox and you get a copy of each enquiry, and an alert when someone signs in to this admin.'}</p>
   ${v.mailReady ? html`<form method="post" action="/admin/site/mail/test">${token(csrf)}<button class="btn btn--line" type="submit" data-busy="Sending">Send me a test</button></form>` : ''}
   ${mailResult ? html`<p class="notice${mailResult.ok ? '' : ' notice--bad'}" role="status">${mailResult.message}</p>` : ''}</header>
 <form class="stack" method="post" action="/admin/site/mail">${token(csrf)}
@@ -38,10 +39,16 @@ ${bad ? html`<p class="notice notice--bad" role="alert">Not saved yet. Check the
   return shell({ title: 'Site', tab: 'site', body, notice, fresh });
 }
 
-function account({ errors = {}, notice, devices, days, fresh, csrf }) {
+function account({ errors = {}, typed = {}, email, notice, devices, days, activity, mailReady, fresh, csrf }) {
   const body = html`<header class="title"><h1 class="huge">Account</h1></header>
+<section class="part"><header><h2 class="big">Sign-in email</h2><p class="fine">You sign in with <b>${email}</b>.</p></header>
+<form class="stack" method="post" action="/admin/account/email">${token(csrf)}
+  ${input({ name: 'email', label: 'New email', value: typed.email || '', errors, type: 'email', attrs: 'autocomplete="email" autocapitalize="none" spellcheck="false" required maxlength="120"' })}
+  ${passwordInput({ name: 'now', label: 'Your password', auto: 'current-password', errors })}
+  <button class="btn" type="submit" data-busy="Saving">Change email</button>
+</form></section>
 <section class="part"><header><h2 class="big">Password</h2><p class="fine">Changing it signs every other device out.</p></header>
-<form class="stack" method="post" action="/admin/account/password">${token(csrf)}<input class="only-read" type="text" name="user" value="Vednity admin" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
+<form class="stack" method="post" action="/admin/account/password">${token(csrf)}<input class="only-read" type="text" name="user" value="${email}" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
   ${passwordInput({ name: 'old', label: 'Current password', auto: 'current-password', errors })}
   ${passwordInput({ name: 'password', label: 'New password', help: 'At least 10 characters. Three or four words together work well.', auto: 'new-password', errors })}
   ${passwordInput({ name: 'again', label: 'The new password again', auto: 'new-password' })}
@@ -49,7 +56,9 @@ function account({ errors = {}, notice, devices, days, fresh, csrf }) {
 </form></section>
 <section class="part"><header><h2 class="big">Signed in</h2><p class="fine">${devices === 1 ? 'Only on this device.' : `On ${devices} devices.`} You stay signed in for ${days} days.</p></header>
 <div class="btnrow"><form method="post" action="/admin/logout">${token(csrf)}<button class="btn" type="submit">Sign out</button></form>
-  ${devices > 1 ? html`<form method="post" action="/admin/account/others">${token(csrf)}<button class="btn btn--line" type="submit">Sign out the other ${devices === 2 ? 'device' : `${devices - 1} devices`}</button></form>` : ''}</div></section>`;
+  ${devices > 1 ? html`<form method="post" action="/admin/account/others">${token(csrf)}<button class="btn btn--line" type="submit">Sign out the other ${devices === 2 ? 'device' : `${devices - 1} devices`}</button></form>` : ''}</div></section>
+<section class="part"><header><h2 class="big">Recent activity</h2><p class="fine">${mailReady ? 'You also get an email when someone signs in, is blocked, or changes the password.' : html`To get these by email too, <a href="/admin/site#email">set up the email</a>.`}</p></header>
+<ul class="events">${activity.length ? activity.map((e) => html`<li${e.alarming ? raw(' class="is-alarm"') : ''}><b>${e.label}</b><time datetime="${e.at}">${when.short(e.at)}${/[ap]m$/.test(when.short(e.at)) ? '' : `, ${when.clock(e.at)}`}</time><span>${e.device}${e.ip ? `, ${e.ip}` : ''}</span></li>`) : html`<li>Nothing yet. Sign-ins from now on are listed here.</li>`}</ul></section>`;
   return shell({ title: 'Account', tab: 'account', body, notice, fresh });
 }
 

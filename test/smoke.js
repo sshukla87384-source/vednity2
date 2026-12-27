@@ -14,6 +14,7 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vednity-test-'));
 process.env.DATA_DIR = dataDir;
 process.env.NODE_ENV = 'test';
 process.env.ADMIN_SETUP_KEY = 'a-one-time-key-for-tests';
+process.env.ADMIN_EMAIL = 'Owner@example.com';
 
 const results = [];
 const test = (name, fn) => results.push({ name, fn });
@@ -408,16 +409,77 @@ function request(base, method, pathname, body, headers = {}) {
     assert.ok(!(await request(base, 'GET', '/work')).text.includes('Client One'));
   });
   test('wrong passwords are slowed down, and the owner can still get in', async () => {
-    const guess = (password, headers = {}) => request(base, 'POST', '/admin/login', form({ password, next: 'https://evil.example/admin' }), { ...same, ...headers });
+    const guess = (password, headers = {}, email = ' owner@Example.com ') => request(base, 'POST', '/admin/login', form({ email, password, next: 'https://evil.example/admin' }), { ...same, ...headers });
     for (let i = 0; i < 5; i += 1) assert.strictEqual((await guess(`guess number ${i}`)).status, 401);
     assert.strictEqual((await guess(PASS)).status, 429, 'locked, even with the right password');
     await send('/admin/logout');
     assert.strictEqual((await see('/admin/work')).status, 303, 'signed out');
+    const mine = { Cookie: `vednity-device=${jar['vednity-device']}` };
+    const stranger = await guess(PASS, mine, 'someone@example.com');
+    assert.strictEqual(stranger.status, 401, 'right password, wrong email');
+    assert.ok(!/owner@example/i.test(stranger.text), 'the right email is not given away');
     const back = keep(await guess(PASS, { Cookie: `vednity-device=${jar['vednity-device']}` }));
     assert.strictEqual(back.headers.location, '/admin', 'known device gets in and is not sent elsewhere');
     csrf = /name="csrf" value="([^"]+)"/.exec((await see('/admin/account')).text)[1];
+    assert.strictEqual((await send('/admin/account/email', { email: 'new@example.com', now: 'nope' })).status, 422);
+    assert.strictEqual((await send('/admin/account/email', { email: 'new@example.com', now: PASS })).headers.location, '/admin/account?done=email');
+    assert.ok((await see('/admin/account')).text.includes('new@example.com'));
     assert.strictEqual((await send('/admin/account/password', { old: 'nope', password: 'a new long one 88', again: 'a new long one 88' })).status, 422);
     assert.strictEqual((await send('/admin/account/password', { old: PASS, password: 'a new long one 88', again: 'a new long one 88' })).headers.location, '/admin/account?done=password');
+  });
+
+  test('the owner gets a copy of each enquiry and hears about sign-ins', async () => {
+    const sent = [];
+    const post = require('net').createServer((socket) => {
+      let inside = false; let text = ''; let to = [];
+      socket.write('220 test\r\n');
+      socket.on('data', (chunk) => {
+        text += chunk;
+        for (;;) {
+          if (inside) {
+            const end = text.indexOf('\r\n.\r\n'); if (end < 0) return;
+            sent.push({ to, text: text.slice(0, end).replace(/=\r\n/g, '') }); text = text.slice(end + 5); inside = false; to = []; socket.write('250 ok\r\n');
+          } else {
+            const end = text.indexOf('\r\n'); if (end < 0) return;
+            const line = text.slice(0, end); text = text.slice(end + 2);
+            if (/^EHLO/i.test(line)) socket.write('250-test\r\n250 AUTH PLAIN\r\n');
+            else if (/^AUTH/i.test(line)) socket.write('235 ok\r\n');
+            else if (/^RCPT/i.test(line)) { to.push(/<([^>]+)>/.exec(line)[1]); socket.write('250 ok\r\n'); } else if (/^DATA/i.test(line)) { inside = true; socket.write('354 go\r\n'); } else if (/^QUIT/i.test(line)) socket.end('221 bye\r\n'); else socket.write('250 ok\r\n');
+          }
+        }
+      });
+      socket.on('error', () => {});
+    });
+    await new Promise((resolve) => post.listen(0, '127.0.0.1', resolve));
+    const { settings } = require('../src/config');
+    require('../src/features/details').refresh();
+    Object.assign(settings.smtp, { host: '127.0.0.1', port: post.address().port, secure: false, user: 'box@example.com', pass: 'x', from: 'box@example.com', to: 'owner@example.com' });
+    const take = () => sent.splice(0);
+
+    await leads.submit({ name: 'Meera Iyer', email: 'meera@example.org', need: 'SEO', message: 'Two clinics', t: leads.issueToken(Date.now() - 30000) });
+    let [mail, more] = take();
+    assert.ok(mail && !more, 'one copy');
+    assert.deepStrictEqual(mail.to, ['owner@example.com']);
+    assert.ok(/Subject: New enquiry: Meera Iyer/.test(mail.text) && /Reply-To: meera@example.org/.test(mail.text) && /Two clinics/.test(mail.text) && /\/admin\/enquiries\/[a-f0-9]{10}/.test(mail.text));
+
+    fs.rmSync(path.join(dataDir, 'admin-attempts.json'), { force: true });
+    const login = (password) => request(base, 'POST', '/admin/login', form({ email: 'new@example.com', password }), { ...same, 'User-Agent': 'Mozilla/5.0 (Linux; Android 15) Chrome/140.0 Mobile Safari/537.36' });
+    keep(await login('a new long one 88'));
+    [mail, more] = take();
+    assert.ok(mail && !more && mail.to[0] === 'new@example.com' && /New sign-in/.test(mail.text) && /Chrome on Android/.test(mail.text) && /India time/.test(mail.text));
+    for (let i = 0; i < 7; i += 1) await login(`guess ${i}`);
+    const alarms = take();
+    assert.strictEqual(alarms.length, 1, 'one email for the whole attack');
+    assert.ok(/They did not get in/.test(alarms[0].text));
+    csrf = /name="csrf" value="([^"]+)"/.exec((await see('/admin/account')).text)[1];
+    await send('/admin/account/email', { email: 'third@example.com', now: 'a new long one 88' });
+    assert.deepStrictEqual(take().map((m) => m.to[0]).sort(), ['new@example.com', 'third@example.com']);
+    const page = (await see('/admin/account')).text;
+    for (const piece of ['Signed in', 'Blocked after 5 wrong tries', 'Wrong email or password', 'Sign-in email changed']) assert.ok(page.includes(piece), piece);
+    // A dead mail server must not lose an enquiry or an answer.
+    await new Promise((resolve) => post.close(resolve));
+    assert.strictEqual((await leads.submit({ name: 'Late Person', phone: '9876543210', t: leads.issueToken(Date.now() - 30000) })).ok, true);
+    assert.ok(inbox().some((l) => l.name === 'Late Person'));
   });
 
   let failed = 0;

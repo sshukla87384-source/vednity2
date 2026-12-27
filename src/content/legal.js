@@ -21,7 +21,7 @@ module.exports = {
             'Enquiry form: your name, your phone or WhatsApp number, your email address if you give one, your business name or website if you give one, the service you chose, and your message.',
             'Website check: the website address you type and the results of the check. If you then ask for a full audit, that address and score are attached to your enquiry.',
             'WhatsApp, phone and email: if you contact us there, we receive whatever you send through those services.',
-            'Server logs: your IP address, browser type, the page requested and the time. Our hosting provider keeps these for security.',
+            'Server logs: your IP address, browser type, the page requested and the time. Our hosting provider keeps these for security. We also keep a record, for up to 90 days, of attempts to open the private page where our own team signs in.',
           ],
           after: ['We do not ask for payment details, identity documents or passwords on this website.'],
         },
