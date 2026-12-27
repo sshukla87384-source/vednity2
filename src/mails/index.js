@@ -24,13 +24,18 @@ function frame({ title, peek, image, tint = '#ffffff', body, foot }) {
 <body style="margin:0;padding:0;background:#f2f2f5"><div style="display:none;max-height:0;overflow:hidden;opacity:0">${peek}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f2f2f5"><tr><td align="center" style="padding:28px 14px 40px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background:#ffffff;border-radius:28px;overflow:hidden">
-<tr><td style="padding:26px 32px 6px"><a href="${site.origin}/" style="text-decoration:none"><img src="${picture('logo.png')}" width="136" height="36" alt="Vednity" style="display:block;border:0;font:700 24px/36px ${raw(FONT)};color:#0d0b16"></a></td></tr>
-${image ? html`<tr><td style="background:${tint}"><img src="${image.startsWith('http') ? image : picture(image)}" width="600" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>` : ''}
+<tr><td style="padding:26px 32px 6px"><a href="${site.origin}/" style="text-decoration:none">${raw('<!--logo-->')}<img src="${picture('logo.png')}" width="136" height="36" alt="Vednity" style="display:block;border:0;font:700 24px/36px ${raw(FONT)};color:#0d0b16">${raw('<!--/logo-->')}</a></td></tr>
+${image ? html`${raw('<!--picture-->')}<tr><td style="background:${tint}"><img src="${image.startsWith('http') ? image : picture(image)}" width="600" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>${raw('<!--/picture-->')}` : ''}
 <tr><td style="padding:${image ? '10px' : '22px'} 32px 22px"><h1 style="margin:0 0 18px;font:700 34px/1.06 ${raw(FONT)};letter-spacing:-1.2px;color:#0d0b16">${title}</h1>${body}</td></tr>
 </table>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px"><tr><td style="padding:22px 32px 0;font:400 13px/1.6 ${raw(FONT)};color:#5b5966">${foot || ''}Vednity, ${site.city}, ${site.region} ${site.postalCode}, India. <a href="${site.origin}/" style="color:#5b5966">${site.domain}</a> &nbsp; <a href="https://wa.me/${site.whatsapp}" style="color:#5b5966">WhatsApp</a> &nbsp; <a href="${site.origin}/privacy" style="color:#5b5966">Privacy</a></td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px"><tr><td style="padding:22px 32px 0;font:400 13px/1.6 ${raw(FONT)};color:#5b5966">${foot || ''}Vednity, ${site.city}, ${site.region} ${site.postalCode}, India. <a href="${site.origin}/" style="color:#5b5966">${site.domain}</a> &nbsp; <a href="${site.origin}/privacy" style="color:#5b5966">Privacy</a></td></tr></table>
 </td></tr></table></body></html>`}`;
 }
+/**
+ * The same email without pictures. The hosting server's emails are trusted less, and a short email with a
+ * large picture looks like advertising to a spam filter. Through a mailbox the pictures stay.
+ */
+const plain = (markup) => String(markup || '').replace(/<!--picture-->[\s\S]*?<!--\/picture-->/g, '').replace(/<!--logo-->[\s\S]*?<!--\/logo-->/g, `<span style="font:700 24px/36px ${FONT};letter-spacing:-.8px;color:#0d0b16">Vednity</span>`);
 const lines = (...parts) => parts.flat().filter((part) => part !== null && part !== undefined && part !== false).join('\n');
 
 /* ---------- To the owner ---------- */
@@ -41,7 +46,7 @@ const enquiry = (lead, id) => {
   return {
     subject: `New enquiry: ${lead.name} (${lead.need})`,
     text: lines(rows.map(([name, value]) => `${name}: ${value}`), lead.message && `\n${lead.message}`, `\nOpen it: ${url}`, `Sent from ${site.origin}${lead.page || '/'}`),
-    html: frame({ title: `${lead.name} wrote to you.`, peek: lead.message || lead.need, image: 'enquiry.jpg', body: html`${lead.message ? quote(lead.message) : ''}${facts(rows)}${button('Open the enquiry', url)}${lead.email ? p('Reply to this email and it goes straight to them.', 'color:#5b5966;font-size:15px') : ''}` }),
+    html: frame({ title: `${lead.name} wrote to you.`, peek: lead.message || lead.need, image: 'enquiry.jpg', body: html`${lead.message ? quote(lead.message) : ''}${facts(rows)}${button('Open the enquiry', url)}${lead.email ? p(html`Answer them: <a href="mailto:${lead.email}" style="color:#0d0b16">${lead.email}</a>`, 'font-size:15px;margin:0') : ''}` }),
   };
 };
 const alert = ({ subject, line, detail, event }) => ({
@@ -107,4 +112,4 @@ ${o.code ? html`<table role="presentation" cellpadding="0" cellspacing="0" borde
   foot: html`You get this because you asked for offers on ${site.domain}. <a href="${stopUrl}" style="color:#0d0b16">Stop these emails</a><br>` }),
 });
 
-module.exports = { enquiry, alert, test, newClient, clientWrote, code, welcome, ownerWrote, offer, first };
+module.exports = { plain, enquiry, alert, test, newClient, clientWrote, code, welcome, ownerWrote, offer, first };

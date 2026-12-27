@@ -59,7 +59,9 @@ function mailer() {
 }
 
 const from = () => `"Vednity" <${route() === 'server' ? site.mailFrom : settings.smtp.from}>`;
-const reply = (to) => to || (route() === 'server' ? site.email : undefined);
+/** An answer address at Gmail under a message from our own domain is what forged mail looks like, so the server's emails carry none. */
+const reply = (to) => (route() === 'server' ? undefined : to || undefined);
+const body = ({ text, html }) => ({ text, html: route() === 'server' ? mails.plain(html) : html });
 
 /** Resolves to true when the mail server has taken the message, and never throws. `first` is for codes: they may use the whole daily limit. */
 async function send({ to, subject, text, html, replyTo, headers, first = false }) {
@@ -67,7 +69,7 @@ async function send({ to, subject, text, html, replyTo, headers, first = false }
   if (!transport) return false;
   if (route() === 'server' && !tally.allow('sent', first ? 98 : 80, DAY)) { console.error('[mail] the server\'s daily limit is reached; connect a mailbox in the admin'); return false; }
   try {
-    await transport.sendMail({ from: from(), to: to || settings.smtp.to, replyTo: reply(replyTo), subject, text, html, headers: { 'Auto-Submitted': 'auto-generated', ...headers } });
+    await transport.sendMail({ from: from(), to: to || settings.smtp.to, replyTo: reply(replyTo), subject, ...body({ text, html }), headers: { 'Auto-Submitted': 'auto-generated', ...headers } });
     return true;
   } catch (err) {
     console.error('[mail] not sent:', err && err.code, err && err.responseCode);
@@ -86,7 +88,8 @@ async function test(to = settings.smtp.to) {
   const transport = mailer();
   if (!transport) return { ok: false, message: 'Save the mailbox and its password first.' };
   try {
-    await transport.sendMail({ from: from(), to, replyTo: reply(), ...mails.test() });
+    const message = mails.test();
+    await transport.sendMail({ from: from(), to, subject: message.subject, ...body(message) });
     return { ok: true, message: `Sent to ${to}. If it is not there in a minute, look in spam.` };
   } catch (err) {
     console.error('[mail] test failed:', err && err.code, err && err.responseCode);
@@ -97,18 +100,24 @@ async function test(to = settings.smtp.to) {
 }
 
 /**
- * Says in the log whether the signature can be checked yet. To test delivery, put one address in
- * mail-check-to.txt in the data folder: a sample goes there at the next start, and the file goes away.
+ * Says in the log whether the signature can be checked yet. To test delivery, put addresses in
+ * mail-check-to.txt in the data folder, one a line: a sample goes to each at the next start, and the
+ * file goes away. A word after the address picks the sample: code, welcome or enquiry.
  */
 async function atStart() {
   if (route() === 'server') {
     const { dkim: published } = await dkim.check();
     console.log(published ? '[mail] sent by the server, signed; the DNS has our key' : `[mail] sent by the server, signed; add TXT ${dkim.name()} = ${dkim.record()}`);
   }
-  const to = store.readText('mail-check-to.txt').trim();
-  if (!details.isEmail(to)) return;
+  const wanted = store.readText('mail-check-to.txt').split('\n').map((line) => line.trim().split(/\s+/)).filter(([to]) => details.isEmail(to || '')).slice(0, 5);
+  if (!wanted.length) return;
   store.remove('mail-check-to.txt');
-  console.log('[mail] sample sent:', await send({ to, first: true, ...mails.code({ name: '', code: '482913', purpose: 'join' }) }));
+  const asha = { id: '000000000000', name: 'Asha Verma', email: 'asha@example.org', phone: '' };
+  const samples = { code: () => mails.code({ name: 'Asha', code: '482913', purpose: 'join' }), welcome: () => mails.welcome(asha), enquiry: () => mails.enquiry({ ...asha, need: 'Website', message: 'A sample enquiry. We sell handmade lamps and would like a website that takes orders from India and abroad.' }, '0000000000') };
+  for (const [to, kind] of wanted) {
+    // eslint-disable-next-line no-await-in-loop
+    console.log(`[mail] sample (${kind || 'code'}) sent:`, await send({ to, first: true, ...(samples[kind] || samples.code)() }));
+  }
 }
 
 module.exports = { atStart, route, ready: () => route() !== 'off', bulk: () => route() === 'mailbox', send, briefly, test };

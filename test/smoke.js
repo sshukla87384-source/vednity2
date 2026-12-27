@@ -698,7 +698,7 @@ function request(base, method, pathname, body, headers = {}) {
     assert.ok(mail.route() === 'server' && !mail.bulk());
     assert.ok(await mail.send({ to: 'asha@example.org', first: true, subject: '482913 is your Vednity code', text: 'Your code: 482913\n.\nनमस्ते', html: '<p>482913</p>' }));
     const text = fs.readFileSync(out, 'utf8').replace(/\r?\n/g, '\r\n');
-    assert.ok(/^From: Vednity <hello@vednity\.in>/m.test(text) && /^Reply-To: /m.test(text) && fs.readFileSync(`${out}.args`, 'utf8').includes('-f hello@vednity.in'));
+    assert.ok(/^From: Vednity <hello@vednity\.in>/m.test(text) && !/^Reply-To: /m.test(text) && fs.readFileSync(`${out}.args`, 'utf8').includes('-f hello@vednity.in'));
     // Checks the signature the way Gmail does, with the key that goes into the DNS.
     const crypto = require('crypto');
     const cut = text.indexOf('\r\n\r\n'); const lines = text.slice(0, cut).replace(/\r\n[ \t]+/g, ' ').split('\r\n');
