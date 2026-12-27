@@ -30,8 +30,8 @@ if (world) {
   const scale = el('div', 'day__scale'); [0, 6, 12, 18, 24].forEach((h) => { const s = el('span', '', h === 24 ? '' : clock(h * 60)); s.style.left = `${h / 0.24}%`; scale.append(s); });
   bar.replaceChildren(strip('desk', desk), strip('you', [day]), needle, scale);
   const shared = desk.reduce((sum, [a, b]) => sum + Math.max(0, Math.min(b, day[1]) - Math.max(a, day[0])), 0) / 60;
-  const line = $('[data-world-line]', world);
-  if (here === OFFSET) line.textContent = `You and we keep the same clock. Our desk is open ${clock(opens)} to ${clock(closes)}, Monday to Saturday.`;
-  else if (shared >= 1) line.textContent = `Our desk is open ${clock(opens)} to ${clock(closes)} your time. That is ${Number(shared.toFixed(1))} hours of your working day, Monday to Saturday.`;
+  const line = $('[data-world-line]', world); const days = world.dataset.daysText.replace(/^Every/, 'every');
+  if (here === OFFSET) line.textContent = `You and we keep the same clock. Our desk is open ${clock(opens)} to ${clock(closes)}, ${days}.`;
+  else if (shared >= 1) line.textContent = `Our desk is open ${clock(opens)} to ${clock(closes)} your time. That is ${Number(shared.toFixed(1))} hours of your working day, ${days}.`;
   else line.textContent = `Our desk is open ${clock(opens)} to ${clock(closes)} your time. You send notes in the evening and find our replies in the morning.`;
 }

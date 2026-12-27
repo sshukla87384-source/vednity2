@@ -1,6 +1,7 @@
 'use strict';
 /**
- * Business facts and runtime settings in one place.
+ * Business facts and runtime settings in one place. The owner can change the contact details, hours,
+ * social links, enquiry email and visit counting at /admin; those are laid over what is written here.
  * Anything that differs between machines comes from environment variables
  * (set them in hPanel > Websites > Manage > Node.js > Environment variables).
  */
@@ -21,15 +22,17 @@ const site = {
   city: 'Lucknow',
   region: 'Uttar Pradesh',
   postalCode: '226001',
-  hours: 'Monday to Saturday, 9 am to 7 pm IST',
+  // `hours` and `daysText` are written out from the three lines below by features/details.js.
   // Lucknow is the office address. The work is done for clients anywhere.
   serves: 'Businesses across India and abroad',
   openDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
   opens: '09:00',
   closes: '19:00',
+  hours: '',
+  daysText: '',
   founder: 'Satyam Shukla',
   replyTime: 'one working day',
-  // Add real profile links here and they appear in the footer and in search data.
+  // Profile links are added in the admin; they appear in the footer and in search data.
   social: [],
 };
 
@@ -54,6 +57,8 @@ const settings = {
     metaPixel: /^\d{8,20}$/.test(env.META_PIXEL_ID || '') ? env.META_PIXEL_ID : '',
   },
   formSecret: env.FORM_SECRET || '',
+  // A one-time key that lets the owner choose the admin password. See features/auth.js.
+  adminSetup: { key: env.ADMIN_SETUP_KEY || '', expires: env.ADMIN_SETUP_EXPIRES || '' },
 };
 
 function whatsappLink(text) {

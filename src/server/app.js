@@ -1,21 +1,26 @@
 'use strict';
-/** Puts the site together: guards, files, pages, enquiries, then errors. */
+/** Puts the site together: guards, files, pages, enquiries, the admin, then errors. */
 const express = require('express');
 const compression = require('compression');
 const guards = require('./guards');
 const files = require('./files');
 const pages = require('./pages');
 const { api, form } = require('./api');
+const admin = require('./admin');
+const media = require('./media');
 
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(...guards);
 app.use(compression());
+app.use('/media', media);
+app.use((req, res, next) => (req.path.startsWith('/assets/') ? next() : pages.fresh(req, res, next)));
 app.use(files);
 app.use(pages.router);
 app.use('/api', api);
 app.use(form);
+app.use('/admin', admin);
 
 app.use((req, res) => pages.notFound(res));
 

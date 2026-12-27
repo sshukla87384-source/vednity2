@@ -58,8 +58,7 @@ const footer = () => html`<footer class="foot" id="site-map">
 /** Reachable with a thumb on phones, once the first screen has scrolled away. */
 const thumbBar = (path) => (path === '/contact' || path === '/thanks' ? '' : html`<div class="thumb" data-thumb><a class="btn btn--line" href="${WA.general}" rel="noopener">${icons.whatsapp}WhatsApp</a><a class="btn" href="/contact">Start a project</a></div>`);
 
-const { ga4, metaPixel } = settings.analytics;
-const consent = () => (ga4 || metaPixel ? html`<div class="consent" data-consent data-ga4="${ga4}" data-pixel="${metaPixel}" role="region" aria-label="Visit counting" hidden><p>May we count visits to improve this site? <a href="/cookies">Cookie policy</a></p><div class="btnrow"><button class="btn btn--small" type="button" data-consent-yes>Yes, count</button><button class="btn btn--small btn--line" type="button" data-consent-no>No</button></div></div>` : '');
+const consent = ({ ga4, metaPixel } = settings.analytics) => (ga4 || metaPixel ? html`<div class="consent" data-consent data-ga4="${ga4}" data-pixel="${metaPixel}" role="region" aria-label="Visit counting" hidden><p>May we count visits to improve this site? <a href="/cookies">Cookie policy</a></p><div class="btnrow"><button class="btn btn--small" type="button" data-consent-yes>Yes, count</button><button class="btn btn--small btn--line" type="button" data-consent-no>No</button></div></div>` : '');
 
 function shell({ path, title, description, body, data = [], noindex = false, tone = '' }) {
   const url = `${site.origin}${path}`;

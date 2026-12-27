@@ -15,7 +15,8 @@ npm test         # checks every page, form and file
 | `src/content` | All the words. `services.js` (nine services in three groups), `home.js`, `work.js` (the sample campaign), `audit.js` (the website check), `legal.js` (five policies) |
 | `src/pages` | One template per page. `index.js` lists every page and its address; the server, the sitemap and the tests read that list |
 | `src/ui` | Pieces the pages share: header and footer (`layout.js`), buttons, cards and films (`parts.js`), forms (`forms.js`), search data (`schema.js`) |
-| `src/features` | `check.js` reads and scores a website. `leads.js` checks, stores and emails enquiries |
+| `src/features` | `check.js` reads and scores a website. `leads.js` checks, stores and emails enquiries. `auth.js` is the admin sign-in, `details.js` the contact details and mailbox, `projects.js` client work, `store.js` the files they are kept in |
+| `src/admin` | The admin's pages |
 | `src/server` | Routes, security headers and files |
 | `src/config.js` | Phone, email, address, hours, social links and settings |
 | `public/assets/css` | Seven small layers, joined in order by `src/server/assets.js` |
@@ -32,20 +33,30 @@ The sets are live 3D (`js/light.js`, about 200 lines of WebGL, no library). Comp
 
 | To change | Edit |
 | --- | --- |
-| Phone, email, hours, address | `site` in `src/config.js` |
-| Social links in the footer | `social` in `src/config.js`, for example `[{ label: 'Instagram', url: 'https://...' }]` |
+| Phone, email, hours, social links | the admin, under Site. `site` in `src/config.js` holds the starting values and the address |
 | A service | its entry in `src/content/services.js` |
 | A new service | add the entry, put its slug in a group, add `img/services/<slug>.webp` (720 by 720), add a set in `js/sets.js`, and add its `need_label` to `needs` in `home.js` |
-| Client work | `src/content/work.js` and `src/ui/samples.js`. Kairi Pop is an invented brand and every page that shows it says so |
+| Client work | the admin, under Work. Published projects lead the Work page, and three of them replace the sample on the home page |
+| The sample campaign | `src/content/work.js` and `src/ui/samples.js`. Kairi Pop is an invented brand and every page that shows it says so |
 | A policy | `src/content/legal.js`, and change `updated` |
 
 ## Enquiries
 
 Each one is saved first, to `leads.jsonl` in the data folder (`~/vednity-data`, outside the app, so a deploy never removes it), and then emailed if mail is set up. Suspected spam goes to `spam.jsonl`.
 
-To get emails, set these in hPanel, under the website's Node.js environment variables: `SMTP_USER`, `SMTP_PASS`, and `LEADS_TO` if they should go somewhere else.
+To get emails, open the admin, Site, Enquiries by email. The same can be set in hPanel with `SMTP_USER`, `SMTP_PASS` and `LEADS_TO`; what is saved in the admin wins. `DATA_DIR` moves the data folder.
 
-Optional: `GA4_ID` and `META_PIXEL_ID` turn on visit counting, which then asks each visitor first. `DATA_DIR` moves the data folder.
+## The admin
+
+`/admin`: enquiries (stage, private note, reply on WhatsApp, download, spam), client projects, contact details, enquiry email, visit counting and the password.
+
+**First password.** Set `ADMIN_SETUP_KEY` (16 or more letters and numbers) in hPanel, then open `/admin/setup`. The link `/admin/setup#key=...` fills the key in; browsers do not send the part after `#` to a server. `ADMIN_SETUP_EXPIRES`, a date such as `2027-01-05`, closes it after that day. A key works once.
+
+**Forgotten password.** Put a new `ADMIN_SETUP_KEY` in hPanel and open `/admin/setup` again. Every device is signed out.
+
+**How it is protected.** Only a scrypt hash of the password is stored. Sessions last 30 days in a cookie scripts cannot read. Five wrong passwords stop that visitor for 15 minutes; a device that has signed in before keeps its own count, so nobody can lock the owner out. Forms are accepted only from this site and with a key tied to the session. Pages are never cached or indexed.
+
+Data folder: `leads.jsonl`, `spam.jsonl`, `notes.json`, `site.json`, `projects.json`, `media/`, `admin.json`, `admin-attempts.json`. Back up this folder to back up everything the owner has entered.
 
 ## The website check
 
@@ -55,4 +66,4 @@ Optional: `GA4_ID` and `META_PIXEL_ID` turn on visit counting, which then asks e
 
 The site runs on Hostinger as a Node.js app (Node 22, entry file `server.js`, npm). `.hostinger/site.json` records the domain. The `hostinger-deploy` branch holds `app.zip`, the package that is built there; `site-v3` holds the source.
 
-`/healthz` answers with the uptime and Node version.
+`/healthz` answers with the uptime, the Node version, and whether the data folder is the lasting one (`kept`).

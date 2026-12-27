@@ -1,5 +1,6 @@
 'use strict';
-const { html, icons, site, c, picture, lightSet, loop, faqList, card, closing, whatsappLink } = require('../ui/parts');
+const { html, icons, site, c, picture, lightSet, loop, faqList, card, clientWork, closing, whatsappLink } = require('../ui/parts');
+const projects = require('../features/projects');
 const { checkForm, scoreCard, resultActions } = require('../ui/forms');
 const { shell } = require('../ui/layout');
 const schema = require('../ui/schema');
@@ -37,6 +38,16 @@ const report = () => html`
   </div>
 </section>`;
 
+/** Three client projects, once there are three to show. Until then, the sample campaign. */
+const clientTeaser = () => html`
+<section class="works works--clients" id="work">
+  <div class="wrap">
+    <header class="head"><h2 class="huge">${c.work.clients.title}</h2><p class="lead">${c.work.clients.lead}</p></header>
+    <div class="clients__list">${projects.published().slice(0, 3).map((p) => clientWork(p, 'h3'))}</div>
+    <a class="btn btn--white" href="/work">See all our work</a>
+  </div>
+</section>`;
+
 const workTeaser = () => html`
 <section class="works" id="work">
   <div class="wrap">
@@ -52,7 +63,7 @@ const workTeaser = () => html`
 </section>`;
 
 const world = () => html`
-<section class="world" data-world data-opens="${site.opens}" data-closes="${site.closes}">
+<section class="world" data-world data-opens="${site.opens}" data-closes="${site.closes}" data-days-text="${site.daysText}">
   <div class="wrap">
     <header class="head"><h2 class="huge">We work where you work.</h2>
       <p class="lead">Websites, web apps, ads, SEO and editing are done remotely, for clients in any country. When a film needs a camera, we shoot on location anywhere in India.</p></header>
@@ -84,7 +95,7 @@ module.exports = function home() {
   </div></article>`)}
 </section>
 
-${workTeaser()}
+${projects.published().length >= 3 ? clientTeaser() : workTeaser()}
 
 <section class="check" id="check">
   <div class="wrap check__grid">

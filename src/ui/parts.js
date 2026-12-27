@@ -6,9 +6,10 @@ const { asset } = require('../server/assets');
 const { site, whatsappLink } = require('../config');
 const c = require('../content');
 
+// Read each time, because the number can change in the admin.
 const WA = {
-  general: whatsappLink('Hi Vednity, I would like to talk about a project.'),
-  noSite: whatsappLink('Hi Vednity, I do not have a website yet. Here is what my business does:'),
+  get general() { return whatsappLink('Hi Vednity, I would like to talk about a project.'); },
+  get noSite() { return whatsappLink('Hi Vednity, I do not have a website yet. Here is what my business does:'); },
 };
 
 /** A picture with its size written down, so the page never jumps while it loads. */
@@ -43,6 +44,21 @@ const card = (slug) => {
   </a>`;
 };
 
+/** Names the place a link leads to, so nobody is surprised. */
+const seeIt = (url) => {
+  const host = new URL(url).hostname.replace(/^www\./, '');
+  if (/youtu\.?be/.test(host)) return 'Watch on YouTube';
+  if (/instagram/.test(host)) return 'See it on Instagram';
+  return `Visit ${host}`;
+};
+/** A real client project, added in the admin. */
+const clientWork = (p, heading = 'h2') => html`<article class="client">
+  <img src="/media/${p.image.file}" width="${p.image.width}" height="${p.image.height}" alt="${p.title}, for ${p.client}" loading="lazy" decoding="async">
+  <div class="client__copy">${raw(`<${heading}>`)}${p.client}${raw(`</${heading}>`)}<p class="client__title">${p.title}</p>${p.text ? html`<p>${p.text}</p>` : ''}
+    <ul class="client__tags">${p.services.map((slug) => html`<li><a class="tag" href="/services/${slug}">${c.bySlug(slug).name}</a></li>`)}</ul>
+    ${p.url ? html`<a class="link" href="${p.url}" target="_blank" rel="noopener">${seeIt(p.url)}</a>` : ''}</div>
+</article>`;
+
 const closing = ({ title = 'What are you trying to sell?', text = 'Tell us in one message. A person replies within one working day with what we would do first.' } = {}) => html`
 <section class="closing">
   ${lightSet('closing', 'closing__set')}
@@ -57,4 +73,4 @@ const closing = ({ title = 'What are you trying to sell?', text = 'Tell us in on
   </div>
 </section>`;
 
-module.exports = { html, raw, icons, asset, site, c, WA, whatsappLink, picture, lightSet, loop, openNow, faqList, card, closing };
+module.exports = { html, raw, icons, asset, site, c, WA, whatsappLink, picture, lightSet, loop, openNow, faqList, card, clientWork, closing };

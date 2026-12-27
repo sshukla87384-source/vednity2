@@ -7,35 +7,16 @@
  * outside the app folder, so they survive redeploys:
  *   leads.jsonl  real enquiries, one JSON object per line
  *   spam.jsonl   submissions that looked automated
+ *   notes.json   what the owner did with each one in the admin: its stage and a private note
  */
 const crypto = require('crypto');
-const fs = require('fs');
 const os = require('os');
-const path = require('path');
 const { site, settings, whatsappLink } = require('../config');
 const { needs } = require('../content');
+const details = require('./details');
+const store = require('./store');
 
-/* ---------- Where files go ---------- */
-
-let dataDir = null;
-function resolveDataDir() {
-  if (dataDir) return dataDir;
-  const candidates = [settings.dataDir, path.join(__dirname, '..', '..', 'data'), os.tmpdir()];
-  for (const candidate of candidates) {
-    try {
-      fs.mkdirSync(candidate, { recursive: true });
-      fs.accessSync(candidate, fs.constants.W_OK);
-      dataDir = candidate;
-      return dataDir;
-    } catch { /* try the next one */ }
-  }
-  dataDir = os.tmpdir();
-  return dataDir;
-}
-
-function append(file, record) {
-  return fs.promises.appendFile(path.join(resolveDataDir(), file), `${JSON.stringify(record)}\n`, { mode: 0o600 });
-}
+const { append } = store;
 
 /* ---------- Form token: proves the form was open for a few seconds ---------- */
 
@@ -113,10 +94,14 @@ function spamCheck(lead, body = {}) {
 /* ---------- Email ---------- */
 
 let transporter = null;
+let builtFor = '';
 function mailer() {
+  details.refresh();
   const { smtp } = settings;
   if (!smtp.user || !smtp.pass || !smtp.to) return null;
-  if (!transporter) {
+  // Built again when the mailbox is changed in the admin.
+  const key = JSON.stringify(smtp);
+  if (!transporter || builtFor !== key) {
     // Loaded lazily so the site starts even if mail is never configured.
     const nodemailer = require('nodemailer');
     transporter = nodemailer.createTransport({
@@ -124,7 +109,11 @@ function mailer() {
       port: smtp.port,
       secure: smtp.secure,
       auth: { user: smtp.user, pass: smtp.pass },
+      connectionTimeout: 12000,
+      greetingTimeout: 12000,
+      socketTimeout: 20000,
     });
+    builtFor = key;
   }
   return transporter;
 }
@@ -150,9 +139,25 @@ async function notify(lead, id) {
     to: smtp.to,
     replyTo: lead.email || undefined,
     subject: `New enquiry: ${lead.name} (${lead.need})`,
-    text: `${describe(lead)}\n\nFrom ${site.origin}${lead.page || '/'}\nReference ${id}`,
+    text: `${describe(lead)}\n\nOpen it: ${site.origin}/admin/enquiries/${id}\nSent from ${site.origin}${lead.page || '/'}`,
   });
   return true;
+}
+
+/** Sends one email to the owner, so they know enquiries will arrive. Answers in words they can act on. */
+async function testMail() {
+  const transport = mailer();
+  if (!transport) return { ok: false, message: 'Save the mailbox and its password first.' };
+  const { smtp } = settings;
+  try {
+    await transport.sendMail({ from: `"Vednity website" <${smtp.from}>`, to: smtp.to, subject: 'Your website can email you', text: `This is a test from ${site.origin}/admin.\n\nNew enquiries will arrive here from now on.` });
+    return { ok: true, message: `Sent to ${smtp.to}. If it is not there in a minute, look in spam.` };
+  } catch (err) {
+    console.error('[leads] test email failed:', err && err.code, err && err.responseCode);
+    if (err && err.code === 'EAUTH') return { ok: false, message: 'The mail server refused the sign-in. Check the mailbox address and its password.' };
+    if (err && ['ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'EDNS'].includes(err.code)) return { ok: false, message: 'The mail server did not answer. Try again in a few minutes.' };
+    return { ok: false, message: 'The mail server would not send it. Check that the mailbox exists and can send email.' };
+  }
 }
 
 /* ---------- Public API ---------- */
@@ -212,4 +217,44 @@ function rateLimiter({ windowMs, max }) {
   };
 }
 
-module.exports = { submit, validate, spamCheck, issueToken, tokenAge, rateLimiter, resolveDataDir };
+/* ---------- For the admin ---------- */
+
+const STAGES = [
+  { id: 'new', label: 'New' },
+  { id: 'talking', label: 'Talking' },
+  { id: 'won', label: 'Won' },
+  { id: 'lost', label: 'Closed' },
+];
+const NOTES = 'notes.json';
+
+/** Newest first, each with its stage and note. */
+function list({ spam = false } = {}) {
+  const notes = store.readJson(NOTES, {});
+  return store.readLines(spam ? 'spam.jsonl' : 'leads.jsonl')
+    .map((lead) => ({ ...lead, isSpam: spam, stage: 'new', note: '', ...notes[lead.id] }))
+    .reverse();
+}
+const find = (id) => list().find((lead) => lead.id === id) || list({ spam: true }).find((lead) => lead.id === id) || null;
+
+function mark(id, { stage, note }) {
+  const notes = store.readJson(NOTES, {});
+  const next = { ...notes[id] };
+  if (STAGES.some((s) => s.id === stage)) next.stage = stage;
+  if (note !== undefined) next.note = clean(note, 4000);
+  next.changed = new Date().toISOString();
+  store.writeJson(NOTES, { ...notes, [id]: next });
+}
+/** Erases an enquiry and everything written about it. */
+function erase(ids) {
+  const gone = [...store.takeLines('leads.jsonl', ids), ...store.takeLines('spam.jsonl', ids)];
+  const notes = store.readJson(NOTES, {});
+  if (ids.some((id) => notes[id])) { for (const id of ids) delete notes[id]; store.writeJson(NOTES, notes); }
+  return gone.length;
+}
+async function notSpam(id) {
+  const [record] = store.takeLines('spam.jsonl', [id]);
+  if (record) await append('leads.jsonl', { ...record, spam: [] });
+  return Boolean(record);
+}
+
+module.exports = { submit, validate, spamCheck, issueToken, tokenAge, rateLimiter, testMail, STAGES, list, find, mark, erase, notSpam };

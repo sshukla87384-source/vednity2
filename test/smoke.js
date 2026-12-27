@@ -13,6 +13,7 @@ const path = require('path');
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vednity-test-'));
 process.env.DATA_DIR = dataDir;
 process.env.NODE_ENV = 'test';
+process.env.ADMIN_SETUP_KEY = 'a-one-time-key-for-tests';
 
 const results = [];
 const test = (name, fn) => results.push({ name, fn });
@@ -296,6 +297,127 @@ function request(base, method, pathname, body, headers = {}) {
       if (res.status === 429) limited = true;
     }
     assert.ok(limited);
+  });
+
+  /* ----- the admin ----- */
+  const store = require('../src/features/store');
+  const jar = {};
+  const keep = (res) => { for (const line of res.headers['set-cookie'] || []) { const [pair] = line.split(';'); const at = pair.indexOf('='); jar[pair.slice(0, at)] = pair.slice(at + 1); } return res; };
+  const cookie = () => Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ');
+  const same = { Origin: base };
+  const form = (fields) => new URLSearchParams(fields).toString();
+  const see = (address) => request(base, 'GET', address, undefined, { Cookie: cookie() });
+  let csrf = '';
+  const send = (address, fields = {}, headers = {}) => request(base, 'POST', address, form({ csrf, ...fields }), { ...same, Cookie: cookie(), ...headers });
+  const PASS = 'mango lamp river 42';
+  const DOT = 'data:image/png;base64,' + (() => { const b = Buffer.alloc(64); b.writeUInt32BE(0x89504e47, 0); b.writeUInt32BE(0x0d0a1a0a, 4); b.writeUInt32BE(0x49484452, 12); b.writeUInt32BE(1200, 16); b.writeUInt32BE(750, 20); return b.toString('base64'); })();
+  const inbox = () => store.readLines('leads.jsonl');
+
+  test('the admin shows nothing to a stranger', async () => {
+    const id = inbox()[0].id;
+    for (const address of ['/admin', '/admin/enquiries.csv', `/admin/enquiries/${id}`, '/admin/work', '/admin/work/new', '/admin/site', '/admin/account']) {
+      const res = await request(base, 'GET', address);
+      assert.strictEqual(res.status, 303, address);
+      assert.ok(res.headers.location.startsWith('/admin/login'), address);
+      assert.ok(!res.text.includes('Asha'), address);
+      assert.ok(/no-store/.test(res.headers['cache-control']) && /noindex/.test(res.headers['x-robots-tag']), address);
+    }
+    for (const address of [`/admin/enquiries/${id}`, `/admin/enquiries/${id}/erase`, '/admin/spam/erase', '/admin/work', '/admin/site/contact', '/admin/site/mail', '/admin/site/mail/test', '/admin/account/password']) {
+      const res = await request(base, 'POST', address, form({ stage: 'won' }), same);
+      assert.strictEqual(res.headers.location, '/admin/login', address);
+    }
+    assert.strictEqual(inbox().length >= 2, true);
+    assert.ok(!(await request(base, 'GET', '/robots.txt')).text.includes('admin'));
+    assert.ok(!(await request(base, 'GET', '/sitemap.xml')).text.includes('admin'));
+  });
+  test('the first password needs the setup key, and the key works once', async () => {
+    const setup = (fields, headers = same) => request(base, 'POST', '/admin/setup', form(fields), headers);
+    assert.strictEqual((await setup({ key: 'a-one-time-key-for-tests', password: PASS, again: PASS }, {})).status, 403, 'no origin');
+    assert.strictEqual((await setup({ key: 'a-one-time-key-for-tests', password: PASS, again: PASS }, { Origin: 'https://elsewhere.example' })).status, 403, 'other origin');
+    assert.strictEqual((await setup({ key: 'wrong', password: PASS, again: PASS })).status, 422);
+    assert.strictEqual((await setup({ key: 'a-one-time-key-for-tests', password: 'vednity2026', again: 'vednity2026' })).status, 422, 'easy to guess');
+    assert.strictEqual((await setup({ key: 'a-one-time-key-for-tests', password: PASS, again: `${PASS}!` })).status, 422, 'not the same twice');
+    const ok = keep(await setup({ key: 'a-one-time-key-for-tests', password: PASS, again: PASS }));
+    assert.strictEqual(ok.headers.location, '/admin');
+    assert.ok((ok.headers['set-cookie'] || []).every((line) => /HttpOnly/.test(line) && /SameSite=Lax/.test(line)));
+    assert.strictEqual((await setup({ key: 'a-one-time-key-for-tests', password: 'another long one 77', again: 'another long one 77' })).status, 410, 'used key');
+    const kept = fs.readFileSync(path.join(dataDir, 'admin.json'), 'utf8');
+    assert.ok(!kept.includes(PASS) && !kept.includes(jar.vednity), 'only hashes are kept');
+    csrf = /name="csrf" value="([^"]+)"/.exec((await see('/admin/account')).text)[1];
+  });
+  test('enquiries can be read, moved, noted, exported and erased', async () => {
+    const [first, second] = inbox();
+    const list = (await see('/admin')).text;
+    assert.ok(list.includes('Asha Verma') && list.includes('Ravi Kumar'));
+    assert.ok((await see('/admin?q=98765')).text.includes('Asha Verma') && !(await see('/admin?q=98765')).text.includes('Ravi Kumar'));
+    assert.ok((await see(`/admin/enquiries/${first.id}`)).text.includes('https://wa.me/919876543210?text='));
+    assert.strictEqual((await request(base, 'POST', `/admin/enquiries/${first.id}`, form({ stage: 'won', csrf: 'x' }), { ...same, Cookie: cookie() })).status, 403, 'form key');
+    await send(`/admin/enquiries/${first.id}`, { stage: 'won', note: '<script>alert(1)</script>' });
+    const page = (await see(`/admin/enquiries/${first.id}`)).text;
+    assert.ok(page.includes('&lt;script&gt;alert(1)') && !page.includes('<script>alert(1)'));
+    assert.ok(!(await see('/admin')).text.includes('Asha Verma'), 'won ones leave the open list');
+    await send(`/admin/enquiries/${second.id}`, { note: '=HYPERLINK("http://x")' });
+    const csv = await see('/admin/enquiries.csv');
+    assert.ok(csv.text.includes(`"'=HYPERLINK(""http://x"")"`) && csv.text.includes('"98765 43210"'));
+    const [spam] = store.readLines('spam.jsonl');
+    await send(`/admin/enquiries/${spam.id}/restore`);
+    assert.ok(inbox().some((l) => l.id === spam.id));
+    await send(`/admin/enquiries/${spam.id}/erase`);
+    assert.ok(!inbox().some((l) => l.id === spam.id) && inbox().some((l) => l.id === first.id));
+  });
+  test('changed details reach every page, and mistakes are not saved', async () => {
+    const good = { phone: '99999 88888', whatsapp: '+44 20 7946 0958', email: 'hi@example.com', opens: '10:00', closes: '18:30', instagram: 'instagram.com/vednity' };
+    const body = `${form({ csrf, ...good })}&days=Monday&days=Tuesday&days=Friday`;
+    const post = (text) => request(base, 'POST', '/admin/site/contact', text, { ...same, Cookie: cookie() });
+    const bad = await post(body.replace('instagram.com', 'evil.example'));
+    assert.strictEqual(bad.status, 422);
+    assert.ok((await request(base, 'GET', '/contact')).text.includes('+91 95699 99205'));
+    assert.strictEqual((await post(body)).headers.location, '/admin/site?done=saved');
+    const contact = (await request(base, 'GET', '/contact')).text;
+    for (const piece of ['+91 99999 88888', 'wa.me/442079460958', 'hi@example.com', 'Monday, Tuesday and Friday, 10 am to 6:30 pm IST', 'https://instagram.com/vednity']) assert.ok(contact.includes(piece), piece);
+    assert.ok((await request(base, 'GET', '/vednity.vcf')).text.includes('+919999988888'));
+    await send('/admin/site/counting', { ga4: 'G-ABC1234567' });
+    const home = await request(base, 'GET', '/');
+    assert.ok(home.text.includes('data-ga4="G-ABC1234567"') && home.headers['content-security-policy'].includes('googletagmanager'));
+    await send('/admin/site/mail', { kind: 'gmail', mail_user: 'me@example.com', mail_pass: 'abcd efgh ijkl mnop', mail_to: '' });
+    const { settings } = require('../src/config');
+    assert.strictEqual(settings.smtp.host, 'smtp.gmail.com');
+    assert.strictEqual(settings.smtp.pass, 'abcdefghijklmnop');
+    assert.ok(!(await see('/admin/site')).text.includes('abcdefghijklmnop'), 'the mailbox password never comes back');
+    await send('/admin/site/mail', { remove: '1' });
+    assert.strictEqual(settings.smtp.pass, '');
+  });
+  test('client projects lead the Work page once they are published', async () => {
+    const project = { client: 'Client One', title: 'A launch film', services: 'video-production', url: 'youtu.be/abc' };
+    const fake = `data:image/png;base64,${Buffer.from('<svg onload=alert(1)>'.repeat(5)).toString('base64')}`;
+    assert.strictEqual((await send('/admin/work', { ...project, published: 1, agreed: 1, image_data: fake })).status, 422, 'not a picture');
+    assert.strictEqual((await send('/admin/work', { ...project, published: 1, image_data: DOT })).status, 422, 'client has not agreed');
+    assert.strictEqual((await send('/admin/work', { ...project, url: 'javascript:alert(1)', image_data: DOT })).status, 422, 'not a link');
+    assert.ok(!fs.existsSync(path.join(dataDir, 'media')) || !fs.readdirSync(path.join(dataDir, 'media')).length, 'refused pictures are not kept');
+    await send('/admin/work', { ...project, image_data: DOT });
+    assert.ok(!(await request(base, 'GET', '/work')).text.includes('Client One'), 'hidden');
+    const [saved] = store.readJson('projects.json', []);
+    await send(`/admin/work/${saved.id}`, { ...project, published: 1, agreed: 1 });
+    const work = (await request(base, 'GET', '/work')).text;
+    assert.ok(work.includes('Client One') && work.includes('Watch on YouTube') && work.includes('Kairi Pop is a sample'));
+    assert.strictEqual((work.match(/<h1/g) || []).length, 1);
+    const picture = await request(base, 'GET', /\/media\/[a-f0-9]{20}\.png/.exec(work)[0]);
+    assert.strictEqual(picture.headers['content-type'], 'image/png');
+    for (const address of ['/media/../admin.json', '/media/%2e%2e%2fadmin.json', '/media/admin.json']) assert.strictEqual((await request(base, 'GET', address)).status, 404, address);
+    await send(`/admin/work/${saved.id}/erase`);
+    assert.ok(!(await request(base, 'GET', '/work')).text.includes('Client One'));
+  });
+  test('wrong passwords are slowed down, and the owner can still get in', async () => {
+    const guess = (password, headers = {}) => request(base, 'POST', '/admin/login', form({ password, next: 'https://evil.example/admin' }), { ...same, ...headers });
+    for (let i = 0; i < 5; i += 1) assert.strictEqual((await guess(`guess number ${i}`)).status, 401);
+    assert.strictEqual((await guess(PASS)).status, 429, 'locked, even with the right password');
+    await send('/admin/logout');
+    assert.strictEqual((await see('/admin/work')).status, 303, 'signed out');
+    const back = keep(await guess(PASS, { Cookie: `vednity-device=${jar['vednity-device']}` }));
+    assert.strictEqual(back.headers.location, '/admin', 'known device gets in and is not sent elsewhere');
+    csrf = /name="csrf" value="([^"]+)"/.exec((await see('/admin/account')).text)[1];
+    assert.strictEqual((await send('/admin/account/password', { old: 'nope', password: 'a new long one 88', again: 'a new long one 88' })).status, 422);
+    assert.strictEqual((await send('/admin/account/password', { old: PASS, password: 'a new long one 88', again: 'a new long one 88' })).headers.location, '/admin/account?done=password');
   });
 
   let failed = 0;

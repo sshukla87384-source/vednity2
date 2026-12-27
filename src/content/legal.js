@@ -213,7 +213,7 @@ module.exports = {
       sections: [
         {
           title: 'What is stored by default',
-          body: ['Nothing. The pages, the website check and the enquiry form all work without cookies.'],
+          body: ['Nothing. The pages, the website check and the enquiry form all work without cookies. The only cookies we set ourselves are on the private page where our own team signs in.'],
         },
         {
           title: 'What changes if you allow visit counting',

@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const { site } = require('../config');
+const store = require('../features/store');
 const { ASSETS, stylesheet, scripts } = require('./assets');
 const pages = require('../pages');
 
@@ -71,9 +72,9 @@ router.get('/.well-known/security.txt', (req, res) => {
     .send(`Contact: mailto:${site.email}\nExpires: ${expires}\nPreferred-Languages: en, hi\nCanonical: ${site.origin}/.well-known/security.txt\n`);
 });
 
-/** Is the app up, and how does the hosting layer describe the connection? */
+/** Is the app up, will enquiries outlive a deploy, and how does the hosting layer describe the connection? */
 router.get(['/healthz', '/health'], (req, res) => res.set('Cache-Control', 'no-store').json({
-  ok: true, uptime: Math.round(process.uptime()), node: process.version, forwardedProto: req.headers['x-forwarded-proto'] || null, secure: req.secure,
+  ok: true, storage: store.isDurable() ? 'kept' : 'temporary', uptime: Math.round(process.uptime()), node: process.version, forwardedProto: req.headers['x-forwarded-proto'] || null, secure: req.secure,
 }));
 
 module.exports = router;

@@ -1,13 +1,15 @@
 'use strict';
 /**
  * The Work page. Kairi Pop is an invented brand and every page that shows it says so.
- * When there is client work to show, with permission, add it here and lead with it.
+ * Client work is added in the admin (/admin/work). It leads this page, and from the third project on
+ * it takes the sample's place on the home page.
  */
 module.exports = {
   brand: 'Kairi Pop',
   title: 'One brand, on every screen.',
   short: 'Kairi Pop does not exist. We invented a raw-mango soda to show what one team can make, from the can to the checkout.',
   lead: 'Kairi Pop is a raw-mango soda that does not exist. We made it up, then made everything a launch would need: the name, the can, the film, the website, the posts and the ads. One idea, carried across every screen.',
+  clients: { title: 'Made for clients.', lead: 'What we did, who it was for, and where you can see it.' },
   parts: [
     { id: 'film', service: 'video-production', title: 'The film', text: 'Seven seconds, no voice-over, one craving. The can, the set and the mangoes are modelled in 3D, so there was no shoot and nothing to reshoot.' },
     { id: 'website', service: 'websites', title: 'The website', text: 'The can is the page. One idea per screen, and the order button never leaves your thumb.' },
