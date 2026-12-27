@@ -13,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const { site, settings } = require('../config');
 const cred = require('./credentials');
+const { phoneDigits } = require('./details');
 const store = require('./store');
 
 const ID = /^[a-f0-9]{12}$/;
@@ -51,8 +52,8 @@ function change(edit) {
   } finally { if (mine) { try { fs.rmdirSync(lock); } catch { /* already gone */ } } }
 }
 
-/** The phone number the way this admin uses it: digits only, with the country code. */
-const shown = (person) => (person ? { ...person, phone: String(person.phone || '').replace(/\D/g, '') } : null);
+/** The phone number the way this admin uses it: digits only, with the country code. WhatsApp opens nothing without one. */
+const shown = (person) => (person ? { ...person, phone: person.phone ? phoneDigits(person.phone) : '' } : null);
 const get = (id) => shown((ID.test(id || '') && read()[id]) || null);
 const all = () => Object.values(read()).map(shown).sort((a, b) => b.at.localeCompare(a.at));
 const byEmail = (email) => { const address = String(email || '').trim().toLowerCase(); return address ? shown(Object.values(read()).find((person) => person.email === address) || null) : null; };

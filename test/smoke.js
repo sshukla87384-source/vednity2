@@ -504,7 +504,7 @@ function request(base, method, pathname, body, headers = {}) {
     const now = new Date().toISOString();
     const person = (id, more) => ({ id, phone: '', company: '', at: now, password: { salt: 'x', hash: 'y' }, google: '', verified: true, blocked: false, offers: false, agreed: { terms: now, version: '27 December 2026' }, sessions: [{ id: 's' }], ...more });
     const asha = '0a0a0a0a0a0a'; const tara = '0b0b0b0b0b0b';
-    fs.writeFileSync(path.join(accountsDir, 'people.json'), JSON.stringify({ [asha]: person(asha, { name: 'Asha Verma', email: 'asha@example.org', phone: '+91 98765 11111', offers: true }), [tara]: person(tara, { name: 'Tara Rao', email: 'tara@example.org', verified: false }) }));
+    fs.writeFileSync(path.join(accountsDir, 'people.json'), JSON.stringify({ [asha]: person(asha, { name: 'Asha Verma', email: 'asha@example.org', phone: '98765 11111', offers: true }), [tara]: person(tara, { name: 'Tara Rao', email: 'tara@example.org', verified: false }) }));
 
     await leads.submit({ name: 'Asha', email: 'Asha@example.org', need: 'Website', message: 'A shop for handmade lamps', t: old() });
     await leads.submit({ name: 'Tara', email: 'tara@example.org', need: 'SEO', message: 'Not confirmed yet', t: old() }); take();
@@ -539,6 +539,7 @@ function request(base, method, pathname, body, headers = {}) {
 
     /* The owner's side of the shared list. */
     assert.ok((await see('/admin/clients')).text.includes('Asha Verma') && (await see(`/admin/clients/${asha}`)).text.includes('A shop for handmade lamps'));
+    assert.ok((await see(`/admin/clients/${asha}`)).text.includes('https://wa.me/919876511111'), 'a number typed without its country code still opens WhatsApp');
     await send(`/admin/clients/${asha}/block`);
     assert.ok(people.get(asha).blocked && people.get(asha).sessions.length === 0 && !(await see(`/admin/enquiries/${mine.id}`)).text.includes('Send the price'));
     await send(`/admin/clients/${asha}/open`);

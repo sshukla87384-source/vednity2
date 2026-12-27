@@ -26,7 +26,7 @@ if (world) {
   const strip = (kind, ranges) => { const row = el('div', `day__row day__row--${kind}`); ranges.forEach(([a, b]) => { const part = el('i'); part.style.left = `${a / 14.4}%`; part.style.width = `${(b - a) / 14.4}%`; row.append(part); }); return row; };
   const desk = wrap(opens, closes); const now = new Date(); const minutes = now.getHours() * 60 + now.getMinutes();
   const needle = el('b', 'day__needle'); needle.style.left = `${minutes / 14.4}%`; needle.append(el('span', '', `Now, ${clock(minutes)}`));
-  if (minutes > 1080) needle.classList.add('is-late');
+  if (minutes > 840) needle.classList.add('is-late');
   const scale = el('div', 'day__scale'); [0, 6, 12, 18, 24].forEach((h) => { const s = el('span', '', h === 24 ? '' : clock(h * 60)); s.style.left = `${h / 0.24}%`; scale.append(s); });
   bar.replaceChildren(strip('desk', desk), strip('you', [day]), needle, scale);
   const shared = desk.reduce((sum, [a, b]) => sum + Math.max(0, Math.min(b, day[1]) - Math.max(a, day[0])), 0) / 60;

@@ -56,7 +56,7 @@
 .split { display: grid; gap: 2rem; } .split .facts { margin-top: 1.4rem; } .split .facts dd { overflow-wrap: anywhere; font-size: 1.125rem; } .split .facts div:last-child { border-bottom: 1px solid var(--hair); }
 .said { font-size: 1.25rem; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; max-width: 40rem; }
 .panel { display: grid; gap: 1.4rem; justify-items: start; align-content: start; padding: clamp(1.2rem, 3vw, 1.8rem); border-radius: 1.5rem; background: var(--mist); } .panel > .row-field, .panel > .facts { width: 100%; margin: 0; } .panel h2 { font-size: 1.5rem; letter-spacing: -0.02em; }
-.stages { border: 0; display: grid; grid-template-columns: repeat(4, auto); gap: 0.45rem; min-width: 0; } .stages legend { padding-bottom: 0.7rem; } .stages .chip span { background: #fff; padding-inline: 0.9rem; text-align: center; }
+.stages { border: 0; display: flex; flex-wrap: wrap; gap: 0.45rem; min-width: 0; } .stages legend { padding-bottom: 0.7rem; } .stages .chip span { background: #fff; padding-inline: 0.9rem; text-align: center; }
 .stages .chip--new input:checked + span { background: var(--sky); color: var(--ink); } .stages .chip--talking input:checked + span { background: var(--sun); color: var(--ink); } .stages .chip--won input:checked + span { background: #7fe0b0; color: var(--ink); }
 .erase { margin-block: 2.4rem 1rem; } .erase .link { color: #b32600; }
 
@@ -70,7 +70,7 @@
 
 /* Site and account */
 .part { display: grid; gap: 1.6rem; padding-block: 2rem 2.6rem; border-top: 2px solid var(--ink); scroll-margin-top: 4.5rem; } .part > header { display: grid; gap: 0.7rem; align-content: start; justify-items: start; } .part .notice { margin: 0; }
-.pair { display: grid; gap: 1.5rem 1.1rem; } .pair--short { grid-template-columns: 1fr 1fr; max-width: 24rem; }
+.pair { display: grid; gap: 1.5rem 1.1rem; } .pair--short { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 24rem; }
 
 .events li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.1rem 1rem; padding: 0.85rem 0; border-top: 1px solid var(--hair); } .events li:first-child { border-top: 0; padding-top: 0; }
 .events b { font-weight: 600; } .events time, .events span { color: var(--soft); font-size: 0.9375rem; } .events span { grid-column: 1 / -1; overflow-wrap: anywhere; } .events .is-alarm b { color: #b32600; }

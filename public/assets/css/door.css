@@ -9,7 +9,7 @@
 .door__spot noscript img { width: 100%; height: 100%; object-fit: contain; }
 .door__card { width: 100%; max-width: 27rem; display: grid; gap: 1.2rem; padding: clamp(1.4rem, 5vw, 2.2rem); border: 2px solid var(--ink); border-radius: 1.9rem; background: #fff;
   box-shadow: var(--x0) var(--y0) 0 var(--sky), var(--x1) var(--y1) 0 var(--pink), var(--x2) var(--y2) 0 var(--sun);
-  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transform-style: preserve-3d; transition: transform 0.25s ease-out, opacity 0.35s; }
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); perspective: 1400px; transition: transform 0.25s ease-out, opacity 0.35s; }
 .js :where(.tool--door:not(.is-plain)) .door__card { animation: stand 0.8s var(--out) backwards; }
 @keyframes stand { from { transform: rotateX(-58deg) translateY(4rem) scale(0.94); opacity: 0; } }
 .door__card h1 { font-size: 2.1rem; letter-spacing: -0.035em; } .door__card .stack { gap: 1.15rem; } .door__card .stack > .btn { width: 100%; }
@@ -30,6 +30,8 @@
 /* A button with depth: press it and it goes down into its own shadows. */
 .tool .btn--deep { position: relative; top: 0; margin-bottom: 9px; box-shadow: -4px 6px 0 var(--sky), 0 9px 0 var(--pink), 4px 6px 0 var(--sun); transition: transform 0.12s, box-shadow 0.12s, background-color 0.2s; }
 .tool .btn--deep:hover { box-shadow: -4px 6px 0 var(--sky), 0 9px 0 var(--pink), 4px 6px 0 var(--sun); } .tool .btn--deep:active, .tool .btn--deep[disabled] { transform: translateY(8px); box-shadow: 0 0 0 var(--sky), 0 0 0 var(--pink), 0 0 0 var(--sun); }
+/* The button sinks when pressed. Its old place still counts, or a press on its upper edge would miss. */
+.tool .btn--deep:active::after { content: ""; position: absolute; inset: -9px 0 0; }
 
 /* The code from the email: six number wheels, with the real box lying over them. */
 .wheels { position: relative; } .wheels__box { text-align: center; font-size: 1.6rem; letter-spacing: 0.4em; font-variant-numeric: tabular-nums; }
