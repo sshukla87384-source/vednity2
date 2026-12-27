@@ -23,7 +23,9 @@ const NOTICES = {
   password: 'Password changed. Other devices are signed out.',
   others: 'Other devices are signed out.',
   mail: 'Mailbox saved. Send yourself a test to be sure.',
-  unmailed: 'Mailbox removed. Enquiries still arrive here.',
+  unmailed: 'Mailbox removed. Emails go out from the hosting server again.',
+  google: 'Saved. "Continue with Google" is on the sign-in page now.',
+  ungoogled: 'Saved. The Google button is gone from the sign-in page.',
   blocked: 'Closed. They are signed out and cannot sign in.',
   unblocked: 'Opened again. They can sign in.',
 };

@@ -15,6 +15,8 @@ const app = require('./src/server/app');
 // (No `require.main` guard: Hostinger loads this file through its own launcher.)
 if (process.env.NODE_ENV !== 'test') {
   const server = app.listen(settings.port, () => console.log(`Vednity site ready on port ${settings.port} (${settings.production ? 'production' : 'development'})`));
+  // The record that lets Gmail check our signature belongs in the DNS. The key itself never leaves the data folder.
+  setTimeout(() => require('./src/features/mail').ready() && require('./src/features/mail').atStart().catch((err) => console.error('[mail]', err && err.message)), 1500).unref();
   server.keepAliveTimeout = 65000;
   server.headersTimeout = 66000;
   for (const signal of ['SIGTERM', 'SIGINT']) {

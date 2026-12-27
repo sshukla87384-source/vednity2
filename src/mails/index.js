@@ -56,8 +56,8 @@ const test = () => ({
 });
 const newClient = (person) => ({
   subject: `New account: ${person.name}`,
-  text: lines(`${person.name} made an account on ${site.domain}.`, '', `Email: ${person.email}`, person.phone && `Phone: ${phoneText(person.phone)}`, person.offers ? 'Wants offers: yes' : 'Wants offers: no', '', `Open it: ${site.origin}/admin/clients/${person.id}`),
-  html: frame({ title: `${person.name} made an account.`, peek: person.email, image: 'enquiry.jpg', body: html`${facts([['Email', person.email], ['Phone', person.phone && phoneText(person.phone)], ['Wants offers', person.offers ? 'Yes' : 'No']])}${button('Open the client', `${site.origin}/admin/clients/${person.id}`)}` }),
+  text: lines(`${person.name} made an account on ${site.domain}.`, '', `Email: ${person.email}`, person.phone && `Phone: ${phoneText(person.phone)}`, person.google && 'Signs in with: Google', person.offers ? 'Wants offers: yes' : 'Wants offers: no', '', `Open it: ${site.origin}/admin/clients/${person.id}`),
+  html: frame({ title: `${person.name} made an account.`, peek: person.email, image: 'enquiry.jpg', body: html`${facts([['Email', person.email], ['Phone', person.phone && phoneText(person.phone)], ['Signs in with', person.google ? 'Google' : 'Email and password'], ['Wants offers', person.offers ? 'Yes' : 'No']])}${button('Open the client', `${site.origin}/admin/clients/${person.id}`)}` }),
 });
 const clientWrote = (lead, person, words) => ({
   subject: `${person.name} sent a message`,
@@ -67,20 +67,32 @@ const clientWrote = (lead, person, words) => ({
 
 /* ---------- To a client ---------- */
 
-const welcome = (person, confirmUrl) => ({
+const WHY = {
+  join: { subject: 'is your Vednity code', title: 'Your code', line: 'Type it on the page you have open, and your account is ready.', not: 'If you did not ask for an account, ignore this email. Nothing is made without the code.' },
+  google: { subject: 'is your Vednity code', title: 'Your code', line: 'Type it on the page you have open to finish signing in.', not: 'If this was not you, ignore this email. Nobody gets in without the code.' },
+  login: { subject: 'is your Vednity sign-in code', title: 'Is this you?', line: 'Someone is signing in with your password on a device we do not know. If it is you, type this code on the page you have open.', not: 'If it is not you, do not share the code. Someone knows your password, so change it.' },
+  forgot: { subject: 'is your Vednity code', title: 'Your code', line: 'Type it on the page you have open. Then you choose a new password.', not: 'If you did not ask for it, ignore this email. Your password stays as it is.' },
+  adminLogin: { subject: 'is your Vednity admin code', title: 'Is this you?', line: 'Someone is signing in to your website admin with your password, on a device it does not know. If it is you, type this code on the page you have open.', not: 'If it is not you, do not share the code. Someone knows your password, so change it.' },
+  admin: { subject: 'is your Vednity admin code', title: 'Your admin code', line: 'Type it on the page you have open. Then you choose a new password.', not: 'If you did not ask for it, ignore this email. Your password stays as it is.' },
+};
+/** The code stands in the subject too, so it can be read from a notification. No picture and no button: there is one thing to do. */
+const code = ({ name, code: digits, purpose, from = '' }) => {
+  const why = WHY[purpose] || WHY.join;
+  const spaced = `${digits.slice(0, 3)} ${digits.slice(3)}`;
+  const login = /ogin$/.test(purpose);
+  const hi = login ? (name ? `Hi ${first(name)}.` : 'Hello.') : name ? `Hi ${first(name)}, here is your code.` : 'Here is your code.';
+  return {
+    subject: `${digits} ${why.subject}`,
+    text: lines(hi, '', digits, '', why.line, 'It works for 10 minutes.', login && from && `Device: ${from}`, '', why.not),
+    html: frame({ title: why.title, peek: `${spaced}. It works for 10 minutes.`, body: html`${p(`${hi} ${why.line}`)}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 22px"><tr><td align="center" style="padding:24px 10px 20px;border:2px solid #0d0b16;border-radius:20px;font:700 44px/1 ${raw(FONT)};letter-spacing:8px;color:#0d0b16;white-space:nowrap">${spaced}</td></tr></table>
+${p('It works for 10 minutes.', 'font-weight:600')}${login && from ? facts([['Device', from]]) : ''}${p(why.not, 'color:#5b5966;font-size:15px;margin:0')}` }),
+  };
+};
+const welcome = (person) => ({
   subject: `Welcome to Vednity, ${first(person.name)}`,
-  text: lines(`Welcome, ${first(person.name)}.`, '', 'Your account is ready. You can send us a request, see where it stands, and write to us about it, all in one place.', '', 'Please confirm that this is your email address:', confirmUrl, 'The link works for three days.', '', `If you did not make an account on ${site.domain}, ignore this email.`, '', `${site.founder}`, 'Founder, Vednity'),
-  html: frame({ title: `Welcome, ${first(person.name)}.`, peek: 'Your account is ready. One tap to confirm your email.', image: 'welcome.jpg', body: html`${p('Your account is ready. You can send us a request, see where it stands, and write to us about it, all in one place.')}${p('One thing first: confirm that this is your email address.')}${button('Confirm my email', confirmUrl)}${facts([['Send a request', 'Ads, films, websites, web apps'], ['See where it stands', 'Received, in conversation, in progress'], ['Write to us', `We answer within ${site.replyTime}`]])}${p(html`${site.founder}<br><span style="color:#5b5966">Founder, Vednity</span>`)}${p(`The link works for three days. If you did not make an account on ${site.domain}, ignore this email.`, 'color:#5b5966;font-size:14px')}` }),
-});
-const confirm = (person, url) => ({
-  subject: 'Confirm your email for Vednity',
-  text: lines(`Hi ${first(person.name)},`, '', 'Open this link to confirm that this is your email address:', url, '', 'It works for three days. If you did not ask for it, ignore this email.'),
-  html: frame({ title: 'Confirm your email.', peek: 'One tap and it is done.', image: 'lock.jpg', body: html`${p(`Hi ${first(person.name)}, tap the button to confirm that this is your email address.`)}${button('Confirm my email', url)}${p('The link works for three days. If you did not ask for it, ignore this email.', 'color:#5b5966;font-size:14px')}` }),
-});
-const reset = (name, url, life) => ({
-  subject: 'Choose a new Vednity password',
-  text: lines(`Hi ${first(name)},`, '', 'Open this link to choose a new password:', url, '', `It works once, for ${life}. If you did not ask for it, ignore this email. Your password stays as it is.`),
-  html: frame({ title: 'Choose a new password.', peek: `The link works once, for ${life}.`, image: 'lock.jpg', body: html`${p(`Hi ${first(name)}, someone asked for a new password for your account. If it was you, tap the button.`)}${button('Choose a new password', url)}${p(`It works once, for ${life}. If you did not ask for it, ignore this email. Your password stays as it is.`, 'color:#5b5966;font-size:14px')}` }),
+  text: lines(`Welcome, ${first(person.name)}.`, '', 'Your account is ready. You can send us a request, see where it stands, and write to us about it, all in one place.', '', `Open your account: ${site.origin}/account`, '', site.founder, 'Founder, Vednity'),
+  html: frame({ title: `Welcome, ${first(person.name)}.`, peek: 'Your account is ready.', image: 'welcome.jpg', body: html`${p('Your account is ready. You can send us a request, see where it stands, and write to us about it, all in one place.')}${button('Open my account', `${site.origin}/account`)}${facts([['Send a request', 'Ads, films, websites, web apps'], ['See where it stands', 'Received, in conversation, in progress'], ['Write to us', `We answer within ${site.replyTime}`]])}${p(html`${site.founder}<br><span style="color:#5b5966">Founder, Vednity</span>`, 'margin:0')}` }),
 });
 const ownerWrote = (lead, person, words) => ({
   subject: 'Vednity answered you',
@@ -95,4 +107,4 @@ ${o.code ? html`<table role="presentation" cellpadding="0" cellspacing="0" borde
   foot: html`You get this because you asked for offers on ${site.domain}. <a href="${stopUrl}" style="color:#0d0b16">Stop these emails</a><br>` }),
 });
 
-module.exports = { enquiry, alert, test, newClient, clientWrote, welcome, confirm, reset, ownerWrote, offer, first };
+module.exports = { enquiry, alert, test, newClient, clientWrote, code, welcome, ownerWrote, offer, first };

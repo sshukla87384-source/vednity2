@@ -1,4 +1,4 @@
-/* The sign-in pages: a padlock in 3D, and a card that stands in the same three lights. */
+/* The sign-in pages: a card that stands in three lights. The page for the code also has the padlock in 3D. */
 :root { --x0: -11px; --y0: 7px; --x1: 1px; --y1: 13px; --x2: 11px; --y2: 7px; }
 .tool--door { padding: 0; background: #fff; overflow-x: clip; }
 .vault { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
@@ -10,7 +10,7 @@
 .door__card { width: 100%; max-width: 27rem; display: grid; gap: 1.2rem; padding: clamp(1.4rem, 5vw, 2.2rem); border: 2px solid var(--ink); border-radius: 1.9rem; background: #fff;
   box-shadow: var(--x0) var(--y0) 0 var(--sky), var(--x1) var(--y1) 0 var(--pink), var(--x2) var(--y2) 0 var(--sun);
   transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transform-style: preserve-3d; transition: transform 0.25s ease-out, opacity 0.35s; }
-.js .door__card { animation: stand 0.8s var(--out) backwards; }
+.js :where(.tool--door:not(.is-plain)) .door__card { animation: stand 0.8s var(--out) backwards; }
 @keyframes stand { from { transform: rotateX(-58deg) translateY(4rem) scale(0.94); opacity: 0; } }
 .door__card h1 { font-size: 2.1rem; letter-spacing: -0.035em; } .door__card .stack { gap: 1.15rem; } .door__card .stack > .btn { width: 100%; }
 .door__card .field { background: #fff; } .door__card .fine { font-size: 0.9375rem; }
@@ -20,24 +20,31 @@
 .door__card.is-no { animation: refuse 0.5s; }
 @keyframes refuse { 15% { transform: translateX(-11px) rotateY(-7deg); } 35% { transform: translateX(9px) rotateY(6deg); } 55% { transform: translateX(-6px) rotateY(-4deg); } 75% { transform: translateX(3px) rotateY(2deg); } }
 
-[data-step].is-next { animation: turn 0.5s var(--out); } [data-step].is-prev { animation: turn-back 0.5s var(--out); } @keyframes turn { from { transform: rotateY(-50deg) translateX(3rem); opacity: 0; } } @keyframes turn-back { from { transform: rotateY(50deg) translateX(-3rem); opacity: 0; } }
-.door__foot button { font-weight: 600; }
+.door__foot button { font-weight: 600; } .door__foot--split { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 1.5rem; } .tool .door__foot button.link { padding: 0.35rem 0; } .door__foot button[disabled] { color: var(--soft); text-decoration: none; }
+
+/* Ordinary sign-in pages: no lock, nothing moves, the card stands in the middle. */
+.is-plain .door { grid-template: auto 1fr / minmax(0, 1fr); align-items: start; padding-bottom: 4rem; } .is-plain .door__card { max-width: 29rem; margin-top: clamp(0.5rem, 5svh, 4rem); transform: none; } .is-plain .door__top { max-width: 29rem; }
+.google { display: grid; gap: 1.1rem; } .google__spot { min-height: 44px; border-radius: 99px; background: var(--mist); overflow: hidden; display: grid; justify-items: center; color-scheme: light; } .google.is-ready .google__spot { background: none; } .google.is-busy { opacity: 0.5; pointer-events: none; } html:not(.js) .google { display: none; }
+.or { display: flex; align-items: center; gap: 0.9rem; color: var(--soft); font-size: 0.9375rem; } .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--hair); }
+
+.yeses { display: grid; gap: 0.5rem; } .tick--top { align-items: flex-start; padding-top: 0.5rem; } .yeses .tick { font-weight: 400; line-height: 1.4; } .yeses .tick input { margin-top: -0.1rem; } .yeses .error { padding-left: 2.4rem; } .tick input[aria-invalid] { outline: 2px solid #b32600; outline-offset: 2px; }
 
 /* A button with depth: press it and it goes down into its own shadows. */
 .tool .btn--deep { position: relative; top: 0; margin-bottom: 9px; box-shadow: -4px 6px 0 var(--sky), 0 9px 0 var(--pink), 4px 6px 0 var(--sun); transition: transform 0.12s, box-shadow 0.12s, background-color 0.2s; }
 .tool .btn--deep:hover { box-shadow: -4px 6px 0 var(--sky), 0 9px 0 var(--pink), 4px 6px 0 var(--sun); } .tool .btn--deep:active, .tool .btn--deep[disabled] { transform: translateY(8px); box-shadow: 0 0 0 var(--sky), 0 0 0 var(--pink), 0 0 0 var(--sun); }
 
-/* The password box as a number lock. The real text is still there, only see-through. */
-.field.has-dial { color: transparent; -webkit-text-fill-color: transparent; caret-color: transparent; } .field.has-dial::selection { background: transparent; color: transparent; }
-.combo { position: absolute; left: 0.8rem; right: 5.1rem; top: 2px; bottom: 2px; overflow: hidden; pointer-events: none; display: flex; align-items: center; }
-.combo__row { display: flex; align-items: center; perspective: 260px; }
-.combo__cell { flex: none; width: 1.42rem; height: 2.15rem; margin-right: 2px; overflow: hidden; border-radius: 5px; line-height: 2.15rem; text-align: center; font-weight: 600; font-size: 1.1875rem; transform-origin: 50% 50% -14px;
-  background: linear-gradient(#c9c7d6, #f6f6f9 24%, #fff 50%, #f1f0f5 76%, #bdbbcd); box-shadow: inset 0 0 0 1px rgb(13 11 22 / 0.12); animation: cell 0.36s var(--swift) backwards; }
-@keyframes cell { from { transform: rotateX(-105deg) translateY(-0.6rem); opacity: 0; } }
-.combo__cell.is-out { transition: transform 0.18s, opacity 0.18s, width 0.18s, margin 0.18s; transform: rotateX(100deg); opacity: 0; width: 0; margin: 0; }
-.combo__strip { display: block; transform: translateY(calc(var(--turns) * -2.15rem)); animation: roll 0.52s cubic-bezier(0.2, 0.85, 0.3, 1.18) backwards; } @keyframes roll { from { transform: none; } }
-.combo__face { display: block; height: 2.15rem; } .combo__face.is-dot::before { content: ""; display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--ink); vertical-align: 0.06rem; }
-.combo__cursor { flex: none; width: 2px; height: 1.6rem; margin: 0 2px 0 0; background: var(--ink); animation: blink 1.05s steps(1) infinite; } @keyframes blink { 50% { opacity: 0; } }
+/* The code from the email: six number wheels, with the real box lying over them. */
+.wheels { position: relative; } .wheels__box { text-align: center; font-size: 1.6rem; letter-spacing: 0.4em; font-variant-numeric: tabular-nums; }
+.js .wheels { height: 4.6rem; } .js .wheels__box { position: absolute; inset: 0; z-index: 1; height: 100%; padding: 0; border: 0; border-radius: 1rem; background: transparent; color: transparent; -webkit-text-fill-color: transparent; caret-color: transparent; letter-spacing: 0; outline-offset: 5px; } .js .wheels__box::selection { background: transparent; }
+.js .wheels__box:-webkit-autofill { transition: background-color 9999s; }
+.js .wheels__box:focus { box-shadow: none; } .js .wheels { margin-bottom: 0.5rem; }
+.wheels__row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 0.1rem repeat(3, minmax(0, 1fr)); gap: 0.4rem; height: 100%; } .wheel:nth-child(4) { grid-column: 5; }
+.wheel { --tall: 4.6rem; position: relative; display: block; height: var(--tall); overflow: hidden; border-radius: 0.8rem; font-weight: 600; font-size: 2.1rem; line-height: calc(var(--tall) + 0.25rem); text-align: center;
+  background: linear-gradient(#c9c7d6, #f6f6f9 22%, #fff 50%, #f1f0f5 78%, #bdbbcd); box-shadow: inset 0 0 0 1.5px rgb(13 11 22 / 0.18); transition: box-shadow 0.15s; }
+.wheel.is-set { box-shadow: inset 0 0 0 2px var(--ink); } .wheel.is-next { box-shadow: inset 0 0 0 3px var(--iris); }
+.wheels__box[aria-invalid] + .wheels__row .wheel { box-shadow: inset 0 0 0 2px #b32600; }
+.wheel__strip { display: block; transform: translateY(calc(var(--turns) * var(--tall) * -1)); animation: roll 0.5s cubic-bezier(0.2, 0.85, 0.3, 1.18) backwards; } @keyframes roll { from { transform: none; } }
+.wheel__face { display: block; height: var(--tall); }
 .meter { display: grid; grid-template-columns: repeat(3, 1fr) minmax(6.4rem, auto); align-items: center; gap: 0.4rem; font-size: 0.9375rem; font-weight: 600; } .meter i { height: 0.5rem; border-radius: 9px; background: var(--hair); transition: background-color 0.3s; } .meter span { padding-left: 0.4rem; }
 .meter[data-level="1"] i:nth-child(1), .meter[data-level="2"] i:nth-child(1), .meter[data-level="3"] i:nth-child(1) { background: var(--sky); } .meter[data-level="2"] i:nth-child(2), .meter[data-level="3"] i:nth-child(2) { background: var(--pink); } .meter[data-level="3"] i:nth-child(3) { background: var(--sun); }
 
@@ -60,6 +67,7 @@
 }
 @media (min-width: 860px) {
   .door { grid-template: 5rem 1fr / minmax(0, 1fr) minmax(0, 30rem) minmax(1rem, 0.16fr); align-items: center; padding: 0 var(--gutter) 3rem; column-gap: 2rem; }
+  .is-plain .door { grid-template: 5rem 1fr / minmax(0, 1fr); } .is-plain .door__card { grid-column: 1; margin-top: 0; align-self: center; } .is-plain .door__top { max-width: none; }
   .door__top { grid-column: 1 / -1; max-width: none; height: 5rem; } .door__spot { grid-column: 1; width: 100%; height: min(58vh, 34rem); margin: 0; } .door__card { grid-column: 2; padding: 2.2rem; }
   .is-centred .stills { transform: translate(24vw, -4vh); }
 }

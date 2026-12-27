@@ -25,6 +25,7 @@ const first = {
   site: { ...site, social: [...site.social], openDays: [...site.openDays] },
   smtp: { ...settings.smtp },
   analytics: { ...settings.analytics },
+  google: { ...settings.google },
 };
 let saved = {};
 let version = -1;
@@ -63,6 +64,7 @@ function apply() {
   const mail = s.mail && s.mail.user && s.mail.pass ? s.mail : null;
   Object.assign(settings.smtp, first.smtp, mail ? { ...MAIL_HOSTS[mail.kind] || MAIL_HOSTS.hostinger, user: mail.user, pass: mail.pass, from: mail.user, to: mail.to || mail.user } : {});
   Object.assign(settings.analytics, first.analytics, s.counting || {});
+  Object.assign(settings.google, first.google, s.google || {});
 }
 
 /** Picks up a change, also one made by another copy of the app. True when something is different. */
@@ -161,6 +163,13 @@ function saveCounting(body) {
   return { ok: true };
 }
 
+function saveGoogle(body) {
+  const clientId = text(body.google_id, 120);
+  if (clientId && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(clientId)) return { ok: false, errors: { google_id: 'It ends with .apps.googleusercontent.com. Copy the Client ID, not the secret.' } };
+  save({ google: { clientId } });
+  return { ok: true };
+}
+
 /** What the admin forms show. The mailbox password is never sent back to the browser. */
 function current() {
   refresh();
@@ -171,10 +180,10 @@ function current() {
     // Before a mailbox is saved, the form suggests the owner's own address.
     kind: (mail && mail.kind) || (settings.adminEmail.endsWith('@gmail.com') ? 'gmail' : 'hostinger'), mail_user: (mail && mail.user) || settings.adminEmail, mail_to: (mail && mail.to) || '', hasMail: Boolean(mail && mail.pass),
     mailReady: Boolean(settings.smtp.user && settings.smtp.pass), mailGoesTo: settings.smtp.to,
-    ga4: settings.analytics.ga4, meta_pixel: settings.analytics.metaPixel,
+    ga4: settings.analytics.ga4, meta_pixel: settings.analytics.metaPixel, google_id: settings.google.clientId,
   };
 }
 
 refresh();
 
-module.exports = { DAYS, NETWORKS, MAIL_HOSTS, refresh, version: () => version, current, saveContact, saveMail, saveCounting, phoneDigits, phoneText, isEmail, link, text };
+module.exports = { DAYS, NETWORKS, MAIL_HOSTS, refresh, version: () => version, current, saveContact, saveMail, saveCounting, saveGoogle, phoneDigits, phoneText, isEmail, link, text };

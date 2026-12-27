@@ -20,6 +20,10 @@ const features = [
 ];
 for (const [selector, file] of features) if ($(selector)) load(file).catch((error) => console.error(file, error));
 
+/* Someone who is signed in sees their name instead of "Account" */
+const name = /(?:^|; )vednity-hello=([^;]+)/.exec(document.cookie);
+if (name) { try { const text = decodeURIComponent(name[1]).slice(0, 20); $$('.top__person').forEach((link) => { link.classList.add('is-in'); $('span', link).textContent = text; link.setAttribute('aria-label', `${text}, open your account`); }); } catch { /* not ours */ } }
+
 /* The menu */
 const menu = $('[data-menu]');
 if (menu && menu.showModal) {

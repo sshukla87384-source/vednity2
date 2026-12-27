@@ -46,7 +46,7 @@ The sets are live 3D (`js/light.js`, about 200 lines of WebGL, no library). Comp
 
 Each one is saved first, to `leads.jsonl` in the data folder (`~/vednity-data`, outside the app, so a deploy never removes it), and then emailed if mail is set up. Suspected spam goes to `spam.jsonl`.
 
-To get emails, open the admin, Site, Enquiries by email. The same can be set in hPanel with `SMTP_USER`, `SMTP_PASS` and `LEADS_TO`; what is saved in the admin wins. `DATA_DIR` moves the data folder.
+Emails go out from the hosting server until a mailbox is connected; see Emails below. To connect one, open the admin, Site, Emails to you. The same can be set in hPanel with `SMTP_USER`, `SMTP_PASS` and `LEADS_TO`; what is saved in the admin wins. `DATA_DIR` moves the data folder.
 
 ## The admin
 
@@ -56,27 +56,34 @@ To get emails, open the admin, Site, Enquiries by email. The same can be set in 
 
 **First password.** Set `ADMIN_SETUP_KEY` (16 or more letters and numbers) in hPanel, then open `/admin/setup`. The link `/admin/setup#key=...` fills the key in; browsers do not send the part after `#` to a server. `ADMIN_SETUP_EXPIRES`, a date such as `2027-01-05`, closes it after that day. A key works once.
 
-**Forgotten password.** "Forgot the password?" emails a link that works once, for 30 minutes. If no mailbox is set up, put a new `ADMIN_SETUP_KEY` in hPanel and open `/admin/setup` again. Every device is signed out.
+**New device.** The password alone is not enough on a device the admin has not seen, or after several wrong tries: a code goes to the sign-in email.
+
+**Forgotten password.** "Forgot the password?" emails a code, and then you choose a new password. If emails do not arrive, put a new `ADMIN_SETUP_KEY` in hPanel and open `/admin/setup` again. Every device is signed out.
 
 ## Client accounts
 
 `/account`: a client signs up, sends requests, sees where each one stands and writes to the owner about it. The owner answers from the enquiry in the admin.
 
-- Older enquiries from the same address appear only after the client confirms it by email, and only the signed-in account the link was made for can confirm it. So nobody sees another person's enquiries by typing their address.
-- **Clients** in the admin lists everyone. "They forgot their password" makes a link the owner can hand over on WhatsApp, for when email is not set up.
-- **Offers** go only to clients who ticked the box and confirmed their address. Each has a link that stops them, also the one-tap kind mail programs show. At most 350 go out in a day, so the mailbox stays under Gmail's limit; the rest follow by themselves.
+- Nobody gets an account without a code from the email they typed. The password, the phone number and the yes to the terms wait in `codes/` until then, for an hour at most. Six digits, ten minutes, five tries, a new one after 45 seconds, and only in the browser that asked (`features/codes.js`).
+- The yes to the terms and the yes to offers are two boxes, neither ticked beforehand. When they said yes, and to which version of the terms, is kept with the account and shown in the admin.
+- Signing in on a device we have not seen, or after several wrong tries, asks for a code too.
+- **Continue with Google** appears once a Client ID is saved in the admin, under Site. Google's own button gives the page a signed note, and `features/google.js` checks it. If Google does not run the mailbox, the address is still checked with a code.
+- **Clients** in the admin lists everyone. "They forgot their password" makes a link the owner can hand over on WhatsApp, for someone who cannot read their email.
+- **Offers** go only to clients who ticked the box and confirmed their address. Each has a link that stops them, also the one-tap kind mail programs show. At most 350 go out in a day, so the mailbox stays under Gmail's limit; the rest follow by themselves. They need a connected mailbox.
 
 ## How sign-in is protected
 
 Only scrypt hashes of passwords and hashes of session keys are stored. Cookies cannot be read by scripts. Five wrong passwords stop that visitor for 15 minutes; a device that has signed in before keeps its own count, so nobody can lock the owner or a client out. Forms are accepted only from this site and with a key tied to the session. These pages are never cached or indexed.
 
-The padlock on the sign-in pages is `js/lock.js`, drawn by the same engine as the rest (`js/light.js`) from `3d/lock.bin`. `js/dial.js` makes the password box a number lock on top of the real one. Phones that cannot draw it get the pictures in `img/lock`.
+The sign-in and password pages are ordinary forms (`js/door.js`). Only the page for the code from an email has the padlock: `js/code.js`, with `js/lock.js` drawn by the same engine as the rest (`js/light.js`) from `3d/lock.bin`. Phones that cannot draw it get the pictures in `img/lock`.
 
 ## Emails
 
-`src/mails/index.js` holds every email: words, plain text and design. The pictures are in `img/mail`. Once a mailbox is saved the owner gets each enquiry, new accounts, client messages, and sign-in alerts; clients get a welcome, answers, links they ask for, and offers if they want them.
+`src/mails/index.js` holds every email: words, plain text and design. The pictures are in `img/mail`. The owner gets each enquiry, new accounts, client messages, and sign-in alerts; clients get codes, a welcome, answers, and offers if they want them.
 
-On Hostinger the data folder is `domains/vednity.in/vednity-data`, beside `public_html`, where no web address reaches it. It holds `leads.jsonl`, `spam.jsonl`, `notes.json`, `threads/`, `people/`, `offers.json`, `offers/`, `site.json`, `projects.json`, `media/`, `admin.json`, `activity.jsonl`, `secret.txt` and two files that count wrong passwords. Back up this folder to back up everything people have entered.
+They leave in one of two ways. With a mailbox saved in the admin, through that mailbox. Without one, through the hosting server's own mail program, signed by the site (`features/dkim.js`): the key pair is made on the server, stays in the data folder, and its public half is a TXT record in the DNS, `site1._domainkey`. The admin, under Site, shows whether DKIM, SPF and DMARC are in place. Hostinger lets about 100 server emails a day through; the last ones are kept for codes. To test delivery, write an address in `mail-check-to.txt` in the data folder: a sample goes there at the next start.
+
+On Hostinger the data folder is `domains/vednity.in/vednity-data`, beside `public_html`, where no web address reaches it. It holds `leads.jsonl`, `spam.jsonl`, `notes.json`, `threads/`, `people/`, `codes/`, `dkim.json`, `offers.json`, `offers/`, `site.json`, `projects.json`, `media/`, `admin.json`, `activity.jsonl`, `secret.txt` and two files that count wrong passwords. Back up this folder to back up everything people have entered.
 
 ## The website check
 

@@ -30,7 +30,7 @@ module.exports = {
           title: 'Why we use it',
           list: [
             'To reply to your enquiry and prepare the audit or quote you asked for.',
-            'To run your account: signing you in, showing your requests, and emailing you a welcome, our answers and links you ask for.',
+            'To run your account: signing you in, showing your requests, and emailing you a welcome, our answers and the codes that prove an email address or a sign-in is yours.',
             'To send you offers by email, only if you ticked the box for them. Every offer has a link that stops them at once.',
             'To do the work, if you become a client.',
             'To keep the website secure and to stop spam and abuse.',
@@ -39,16 +39,17 @@ module.exports = {
         },
         {
           title: 'Your consent, and how to withdraw it',
-          body: ['We hold the details in an enquiry because you chose to send them. You can withdraw that consent at any time by email or WhatsApp. We will then stop using your details and delete them, unless the law requires us to keep a record.'],
+          body: ['We hold the details in an enquiry because you chose to send them. You can withdraw that consent at any time by email or WhatsApp. We will then stop using your details and delete them, unless the law requires us to keep a record.', 'When you make an account you tick a box to agree to our terms, and you prove that the email address is yours, with a code or through Google. We keep the date of that agreement and the version you agreed to. Offers are a separate box, and you can take that back at any time, under Details or with the link in every offer.'],
         },
         {
           title: 'Cookies and tracking',
-          body: ['This website works without cookies unless you sign in to an account, which needs one to keep you signed in. If we use analytics or advertising tools, a notice asks you first and nothing loads until you agree. The cookie policy on this site has the detail.'],
+          body: ['This website works without cookies unless you sign in to an account, which needs a few to keep you signed in. If we use analytics or advertising tools, a notice asks you first and nothing loads until you agree. The cookie policy on this site has the detail.'],
         },
         {
           title: 'Who else handles your details',
           body: [
             'Hostinger hosts this website and its files. Email reaches us through our email provider, and WhatsApp messages pass through WhatsApp. If you allow visit counting, Google or Meta process usage data under their own terms.',
+            'If you choose Continue with Google, Google tells us your name, your email address and an account number, and we keep these with your account. We do not get your Google password, your contacts or anything else. Google\'s button loads on our sign-in pages, so Google can see that the page was opened.',
             'We do not pass your details to anyone else unless the law requires it.',
           ],
         },
@@ -62,7 +63,7 @@ module.exports = {
         },
         {
           title: 'Emails you can expect',
-          body: ['If you make an account, we email you a welcome, answers to your requests, and links you ask for. Offers come only if you ticked the box for them and confirmed your address. An enquiry alone never puts you on a mailing list.'],
+          body: ['If you make an account, we email you a welcome, answers to your requests, and a code when you make an account, choose a new password or sign in on a new device. Offers come only if you ticked the box for them and confirmed your address. An enquiry alone never puts you on a mailing list.'],
         },
         {
           title: 'Children',
@@ -104,7 +105,7 @@ module.exports = {
         },
         {
           title: 'Accounts',
-          body: ['You can make an account to follow your requests and write to us. Use your own details, keep your password to yourself, and tell us if you think someone else has used it. We may close an account that is used to send spam or to harm others. You can close yours at any time.'],
+          body: ['You can make an account to follow your requests and write to us. Use your own details, keep your password and the codes we email you to yourself, and tell us if you think someone else has used them. We may close an account that is used to send spam or to harm others. You can close yours at any time.'],
         },
         {
           title: 'Enquiries and quotes',
@@ -224,7 +225,7 @@ module.exports = {
       sections: [
         {
           title: 'What is stored by default',
-          body: ['Nothing. The pages, the website check and the enquiry form all work without cookies. If you sign in to an account, we set two cookies of our own: one keeps you signed in, for 30 days at most, and one lets us recognise this device, so that a stranger guessing passwords cannot lock you out. Neither is used to follow what you do.'],
+          body: ['Nothing. The pages, the website check and the enquiry form all work without cookies. If you sign in to an account, we set a few cookies of our own: one keeps you signed in, for 30 days at most; one lets us recognise this device, so we ask for a code only on new ones; one holds your first name, so the menu can greet you; and one, for an hour at most, goes with a code we have emailed. If you use Continue with Google, Google sets its own cookies on its own pages. None of ours is used to follow what you do.'],
         },
         {
           title: 'What changes if you allow visit counting',

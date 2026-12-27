@@ -1,10 +1,15 @@
 'use strict';
 /** Contact details, enquiry email, visit counting. And the owner's own account. */
 const { html, raw, shell, token, problem, input, passwordInput } = require('./shell');
+const { site: { domain } } = require('../config');
 const { DAYS, NETWORKS, MAIL_HOSTS } = require('../features/details');
 const when = require('./when');
 
-function site({ values: v, errors = {}, notice, mailResult, fresh, csrf }) {
+const SIGNS = [['dkim', 'DKIM', 'proves an email is yours'], ['spf', 'SPF', 'lists who may send for you'], ['dmarc', 'DMARC', 'says what to do with fakes']];
+/** Emails that leave from the hosting server are signed by the site. This says whether the world can check the signature. */
+const signingNote = (g, domain) => html`<div class="linkbox"><ul class="signs">${SIGNS.map(([id, name, what]) => html`<li class="${g[id] ? 'is-ok' : 'is-missing'}"><b>${name}</b> ${g[id] ? 'in place' : 'missing'}<span>${what}</span></li>`)}</ul>${g.dkim ? '' : html`<p class="fine">Add this TXT record to the DNS of ${domain}, under the name <b>${g.name}</b>. It can take an hour to show here.</p><code>${g.record}</code>`}</div>`;
+
+function site({ values: v, errors = {}, notice, mailResult, route, signing, fresh, csrf }) {
   const phoneAttrs = 'inputmode="tel" maxlength="30" autocomplete="off" required';
   const linkAttrs = 'inputmode="url" maxlength="300" autocapitalize="none" spellcheck="false" autocomplete="off"';
   const bad = Object.keys(errors).length;
@@ -20,8 +25,8 @@ ${bad ? html`<p class="notice notice--bad" role="alert">Not saved yet. Check the
   <button class="btn" type="submit" data-busy="Saving">Save contact details</button>
 </form></section>
 
-<section class="part" id="email"><header><h2 class="big">Emails to you</h2><p class="fine">${v.mailReady ? html`On. A copy of each enquiry goes to <b>${v.mailGoesTo}</b>, and sign-in alerts go to your sign-in email.` : 'Off. Save a mailbox and you get a copy of each enquiry, and an alert when someone signs in to this admin.'}</p>
-  ${v.mailReady ? html`<form method="post" action="/admin/site/mail/test">${token(csrf)}<button class="btn btn--line" type="submit" data-busy="Sending">Send me a test</button></form>` : ''}
+<section class="part" id="email"><header><h2 class="big">Emails to you</h2><p class="fine">${route === 'mailbox' ? html`On, from your mailbox. A copy of each enquiry goes to <b>${v.mailGoesTo}</b>, and sign-in alerts go to your sign-in email.` : route === 'server' ? html`On, from the hosting server. A copy of each enquiry goes to <b>${v.mailGoesTo}</b>. The server sends about 100 emails a day. A mailbox sends more, reaches the inbox more often, and can send offers.` : 'Off. Save a mailbox and you get a copy of each enquiry, and an alert when someone signs in to this admin.'}</p>${signing ? signingNote(signing, domain) : ''}
+  ${route !== 'off' ? html`<form method="post" action="/admin/site/mail/test">${token(csrf)}<button class="btn btn--line" type="submit" data-busy="Sending">Send me a test</button></form>` : ''}
   ${mailResult ? html`<p class="notice${mailResult.ok ? '' : ' notice--bad'}" role="status">${mailResult.message}</p>` : ''}</header>
 <form class="stack" method="post" action="/admin/site/mail">${token(csrf)}
   <fieldset class="chips"><legend class="label">Send from</legend>${Object.entries(MAIL_HOSTS).map(([id, m]) => html`<label class="chip"><input type="radio" name="kind" value="${id}"${id === v.kind ? raw(' checked') : ''}><span>${m.label}</span></label>`)}</fieldset>
@@ -29,6 +34,13 @@ ${bad ? html`<p class="notice notice--bad" role="alert">Not saved yet. Check the
   ${input({ name: 'mail_pass', label: 'Mailbox password', errors, type: 'password', help: v.hasMail ? 'Saved. Leave this empty to keep it.' : 'For Gmail, make an app password in your Google account and paste it here. Your normal Gmail password will not work.', attrs: 'maxlength="200" autocomplete="off"' })}
   ${input({ name: 'mail_to', label: 'Send enquiries to', note: 'if it is another address', value: v.mail_to, errors, type: 'email', attrs: 'maxlength="120" autocomplete="off"' })}
   <div class="btnrow"><button class="btn" type="submit" data-busy="Saving">Save mailbox</button>${v.hasMail ? html`<button class="btn btn--line" type="submit" name="remove" value="1" formnovalidate>Remove it</button>` : ''}</div>
+</form></section>
+
+<section class="part" id="google"><header><h2 class="big">Continue with Google</h2><p class="fine">${v.google_id ? 'On. Clients can sign in and make an account with Google.' : 'Off. Paste your Client ID and the Google button appears on the sign-in page.'}</p></header>
+<form class="stack" method="post" action="/admin/site/google">${token(csrf)}
+  <ol class="howto"><li>Open <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">Google Cloud, Clients</a> and press Create client. The type is Web application.</li><li>Under Authorized JavaScript origins, add <b>https://${domain}</b></li><li>Under Audience, press Publish app, so everyone can use it.</li><li>Copy the Client ID and paste it here. The secret is not needed.</li></ol>
+  ${input({ name: 'google_id', label: 'Client ID', value: v.google_id, errors, attrs: 'maxlength="120" autocapitalize="none" spellcheck="false" autocomplete="off" placeholder="1234-abcd.apps.googleusercontent.com"' })}
+  <button class="btn" type="submit" data-busy="Saving">Save</button>
 </form></section>
 
 <section class="part" id="counting"><header><h2 class="big">Counting visitors</h2><p class="fine">Each visitor is asked first, and nothing loads until they say yes. Leave both empty to count nobody.</p></header>

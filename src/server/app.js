@@ -2,6 +2,7 @@
 /** Puts the site together: guards, files, pages, enquiries, the admin, client accounts, then errors. */
 const express = require('express');
 const compression = require('compression');
+const { settings } = require('../config');
 const guards = require('./guards');
 const files = require('./files');
 const pages = require('./pages');
@@ -12,7 +13,10 @@ const media = require('./media');
 
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', 1);
+// On Hostinger a visitor comes through three addresses. Without this everybody would share one limit on codes and passwords.
+app.set('trust proxy', Number(process.env.TRUST_PROXY) || (settings.production ? 3 : 1));
+let told = !settings.production;
+app.use((req, res, next) => { if (!told) { told = true; console.log(`[server] visitors arrive through ${String(req.headers['x-forwarded-for'] || '').split(',').filter(Boolean).length} forwarded address(es)`); } next(); });
 app.use(...guards);
 app.use(compression());
 app.use('/media', media);

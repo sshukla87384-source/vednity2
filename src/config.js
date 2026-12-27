@@ -19,6 +19,8 @@ const site = {
   phoneLink: '+919569999205',
   whatsapp: '919569999205',
   email: 'satyamshuklaofficial@gmail.com',
+  // The name on emails the hosting server sends by itself. Answers to them go to `email`.
+  mailFrom: env.MAIL_FROM || `hello@${env.SITE_DOMAIN || 'vednity.in'}`,
   city: 'Lucknow',
   region: 'Uttar Pradesh',
   postalCode: '226001',
@@ -50,12 +52,14 @@ const settings = {
     user: env.SMTP_USER || '',
     pass: env.SMTP_PASS || '',
     from: env.SMTP_FROM || env.SMTP_USER || '',
-    to: env.LEADS_TO || env.CONTACT_TO || env.SMTP_USER || '',
+    to: env.LEADS_TO || env.CONTACT_TO || env.SMTP_USER || env.ADMIN_EMAIL || 'satyamshuklaofficial@gmail.com',
   },
   analytics: {
     ga4: /^G-[A-Z0-9]{6,14}$/.test(env.GA4_ID || '') ? env.GA4_ID : '',
     metaPixel: /^\d{8,20}$/.test(env.META_PIXEL_ID || '') ? env.META_PIXEL_ID : '',
   },
+  // "Continue with Google". The Client ID is public: it is printed in the page. No secret is needed.
+  google: { clientId: /^[\w-]+\.apps\.googleusercontent\.com$/.test(env.GOOGLE_CLIENT_ID || '') ? env.GOOGLE_CLIENT_ID : '' },
   formSecret: env.FORM_SECRET || '',
   // Who signs in to /admin, until the owner changes it there.
   adminEmail: (env.ADMIN_EMAIL || 'satyamshuklaofficial@gmail.com').toLowerCase(),
