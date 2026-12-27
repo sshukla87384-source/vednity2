@@ -1,106 +1,93 @@
 'use strict';
 /**
- * Six-digit codes sent by email. An account is made, and a forgotten password replaced, only after the
- * code from the email has been typed in the same browser that asked for it.
+ * Six-digit codes sent by email. Nothing happens until the right one comes back. One is asked for:
  *
- *   codes/<id>.json  { id, purpose, email, data, secret, code, until, tries, sent, at, passed }
+ *   join    before an account is made
+ *   verify  once, from people whose account is older than these codes
+ *   check   when the password is right but the sign-in looks unusual: a device we have not seen, or wrong tries before it
+ *   owner   the same, at the admin
  *
- * Only hashes of the code and of the browser's ticket are stored. A code lives ten minutes and allows
- * five tries; a new one can be asked for after 45 seconds.
+ * What the person is waiting to do is kept in codes/<hash of their ticket>.json. The ticket lives in a cookie,
+ * so coming back from the mail app to a page the phone has forgotten still works. The code itself is not
+ * stored: it is worked out from the ticket and our own secret, and is the same if it has to be sent again.
  */
 const crypto = require('crypto');
 const cred = require('./credentials');
-const limits = require('./limits');
+const guesses = require('./guesses');
+const mail = require('./mail');
+const mails = require('../mails');
 const store = require('./store');
 
-const MINUTE = 60 * 1000;
-const HOUR = 60 * MINUTE;
-const LIFE = 10 * MINUTE;
+const LIFE = 15 * 60 * 1000;
 const TRIES = 5;
-const AGAIN = 45 * 1000;
-const counts = limits('codes-sent.json');
+const SENDS = 4;
+const GAP = 40 * 1000;
 
-const fileOf = (id) => `codes/${id}.json`;
-const secretKey = () => { store.claim('secret.txt', cred.random()); return store.readText('secret.txt').trim(); };
-const hashOf = (id, code) => cred.sign(secretKey(), `code ${id} ${code}`);
-const digits = () => String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-const save = (record) => { store.writeJson(fileOf(record.id), record); return record; };
-
-/** The record this browser's ticket opens, while it is still of use. */
-function open(ticket) {
-  const [id, secret] = String(ticket || '').split('.');
-  if (!/^[a-f0-9]{16}$/.test(id || '') || !secret) return null;
-  const record = store.readJson(fileOf(id), null);
-  return record && cred.same(record.secret, cred.sha(secret)) && Date.now() - record.at < HOUR ? record : null;
+const limits = guesses({ file: 'code-counts.json', all: 400, minutes: 60 });
+const fileOf = (ticket) => `codes/${cred.sha(ticket).slice(0, 40)}.json`;
+/** `kinds`: what this door accepts, so a client's ticket is worth nothing at the admin. */
+function read(ticket, kinds) {
+  const kept = /^[\w-]{43}$/.test(ticket || '') ? store.readJson(fileOf(ticket), null) : null;
+  return kept && kept.until > Date.now() && kinds.includes(kept.kind) ? kept : null;
 }
-const drop = (record) => { if (record) store.remove(fileOf(record.id)); };
-function sweep() {
-  for (const name of store.names('codes')) {
-    const record = /^[a-f0-9]{16}\.json$/.test(name) ? store.readJson(`codes/${name}`, null) : null;
-    if (!record || Date.now() - record.at > HOUR) store.remove(`codes/${name}`);
+const codeOf = (ticket) => String(crypto.createHmac('sha256', store.secret()).update(`code ${ticket}`).digest().readUInt32BE(0) % 1000000).padStart(6, '0');
+const TOO_MANY = { ok: false, status: 429, message: 'Many codes were just asked for. Wait an hour, or message us on WhatsApp.' };
+
+function tidy() {
+  for (const name of store.names('codes')) if (Date.now() - store.changedAt(`codes/${name}`) > 24 * 3600 * 1000) store.remove(`codes/${name}`);
+}
+
+const NO_MAIL = { ok: false, status: 503, message: 'We cannot send your code just now. Try again in a few minutes, or message us on WhatsApp.' };
+/** False only when the email certainly did not leave. */
+const post = async (kept, digits) => await mail.briefly(mail.send({ to: kept.to, code: true, ...mails.code(kept.name, digits, kept.kind, kept.device) }), 9000) !== false;
+
+/** Emails a code and answers with the ticket that waits for it. @returns {Promise<{ok: true, ticket: string} | {ok: false, message: string}>} */
+async function ask({ kind, to, name, device = '', data, ip }) {
+  if (!mail.ready()) return NO_MAIL;
+  // Counted by address, so nobody can fill a stranger's inbox, and by connection.
+  if (!limits.allow(`to ${cred.sha(to).slice(0, 16)}`, false, 5).ok || !limits.allow(`from ${cred.sha(ip || '').slice(0, 16)}`, false, 15).ok) return TOO_MANY;
+  tidy();
+  const ticket = cred.random(32);
+  const kept = { kind, to, name, device, data, until: Date.now() + LIFE, tries: 0, sent: [Date.now()] };
+  store.writeJson(fileOf(ticket), kept);
+  if (await post(kept, codeOf(ticket))) return { ok: true, ticket };
+  store.remove(fileOf(ticket));
+  return NO_MAIL;
+}
+
+/** What the page shows while it waits for the code. */
+function look(ticket, kinds) {
+  const kept = read(ticket, kinds);
+  if (!kept) return null;
+  return { kind: kept.kind, to: kept.to, wait: Math.max(0, Math.ceil((kept.sent[kept.sent.length - 1] + GAP - Date.now()) / 1000)), more: kept.sent.length < SENDS };
+}
+
+const OLD = { ok: false, gone: true, message: 'This code is too old. Start again and we send a new one.' };
+function check(ticket, typed, kinds) {
+  const kept = read(ticket, kinds);
+  if (!kept) return OLD;
+  // Counted before looking, so many guesses sent at once cannot slip past.
+  store.writeJson(fileOf(ticket), { ...kept, tries: kept.tries + 1 });
+  if (!cred.same(String(typed || '').replace(/\D/g, ''), codeOf(ticket))) {
+    const left = TRIES - kept.tries - 1;
+    if (left > 0) return { ok: false, message: `That is not the code we sent. ${left} ${left === 1 ? 'try' : 'tries'} left.` };
+    store.remove(fileOf(ticket));
+    return { ok: false, gone: true, message: 'That was the fifth wrong code. Start again and we send a new one.' };
   }
+  store.remove(fileOf(ticket));
+  return { ok: true, kind: kept.kind, to: kept.to, data: kept.data };
 }
 
-/** Strangers cannot use our forms to fill somebody's inbox. */
-const room = (email, ip) => counts.allow(`to ${cred.sha(email).slice(0, 20)}`, 6, HOUR) && counts.allow(`from ${cred.sha(ip || '').slice(0, 20)}`, 15, HOUR);
-const TOO_MANY = 'Several codes were sent already. Wait an hour, or message us on WhatsApp.';
-
-/** Puts a new code in the record and returns it, to be emailed. */
-function fresh(record) {
-  const code = digits();
-  save({ ...record, code: hashOf(record.id, code), until: Date.now() + LIFE, tries: 0, sent: Date.now() });
-  return code;
+/** The same code once more, for an email that got lost. */
+async function again(ticket, kinds) {
+  const kept = read(ticket, kinds);
+  if (!kept) return OLD;
+  const now = look(ticket, kinds);
+  if (now.wait) return { ok: false, wait: now.wait, message: `Wait ${now.wait} seconds, then ask again.` };
+  if (!now.more || !limits.allow(`to ${cred.sha(kept.to).slice(0, 16)}`, false, 8).ok) return { ok: false, message: 'We have sent it several times. Look in spam, or message us on WhatsApp.' };
+  store.writeJson(fileOf(ticket), { ...kept, until: Date.now() + LIFE, sent: [...kept.sent, Date.now()] });
+  return await post(kept, codeOf(ticket)) ? { ok: true } : NO_MAIL;
 }
+const drop = (ticket, kinds) => { if (read(ticket, kinds)) store.remove(fileOf(ticket)); };
 
-/** `real: false` makes a ticket that no code opens, so a stranger cannot learn whether an address has an account. */
-function start({ purpose, email, data = {}, ip, real = true }) {
-  sweep();
-  if (!room(email, ip)) return { ok: false, status: 429, message: TOO_MANY };
-  const id = crypto.randomBytes(8).toString('hex');
-  const secret = cred.random();
-  const code = fresh({ id, purpose, email, data, real, secret: cred.sha(secret), at: Date.now(), passed: false });
-  return { ok: true, ticket: `${id}.${secret}`, code: real ? code : '' };
-}
-
-/** A ticket for a step that needs no code, because the address has been proven another way. */
-function hold({ purpose, email, data = {} }) {
-  const id = crypto.randomBytes(8).toString('hex');
-  const secret = cred.random();
-  save({ id, purpose, email, data, real: true, secret: cred.sha(secret), at: Date.now(), sent: 0, until: 0, tries: TRIES, passed: true });
-  return `${id}.${secret}`;
-}
-
-/** Another code for the same ticket. */
-function again(ticket, ip) {
-  const record = open(ticket);
-  if (!record || record.passed) return { ok: false, gone: true };
-  const wait = Math.ceil((record.sent + AGAIN - Date.now()) / 1000);
-  if (wait > 0) return { ok: false, wait, message: `Wait ${wait} seconds, then ask again.` };
-  if (!room(record.email, ip)) return { ok: false, message: TOO_MANY };
-  const code = fresh({ ...record, at: Date.now() });
-  return { ok: true, record, code: record.real ? code : '' };
-}
-
-/** Compares what was typed. The right code can be used once. */
-function check(ticket, typed) {
-  const record = open(ticket);
-  if (!record || record.passed) return { ok: false, gone: true };
-  if (Date.now() > record.until) return { ok: false, message: 'That code is too old. Ask for a new one.' };
-  if (record.tries >= TRIES) return { ok: false, message: 'That was the fifth try. Ask for a new code.' };
-  // Counted before it is compared, so many tries at once cannot slip past.
-  save({ ...record, tries: record.tries + 1 });
-  const code = String(typed || '').replace(/\D/g, '');
-  if (!record.real || !cred.same(hashOf(record.id, code), record.code)) {
-    const left = TRIES - record.tries - 1;
-    return { ok: false, message: left ? `That code is not right. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'That code is not right. That was the fifth try, so ask for a new code.' };
-  }
-  save({ ...record, tries: TRIES, passed: true, at: Date.now() });
-  return { ok: true, record };
-}
-/** For the step after the code: the record, if its code was typed in the last fifteen minutes. */
-const passed = (ticket, purpose) => { const record = open(ticket); return record && record.passed && record.purpose === purpose && Date.now() - record.at < 15 * MINUTE ? record : null; };
-
-/** Seconds until another code may be asked for. */
-const waitFor = (record) => Math.max(0, Math.ceil((record.sent + AGAIN - Date.now()) / 1000));
-
-module.exports = { start, hold, again, check, open, passed, drop, waitFor, MINUTES: LIFE / MINUTE };
+module.exports = { ask, look, check, again, drop, LIFE };

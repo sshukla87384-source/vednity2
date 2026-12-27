@@ -5,30 +5,15 @@ const path = require('path');
 const express = require('express');
 const { site } = require('../config');
 const store = require('../features/store');
-const { ASSETS, stylesheet, scripts } = require('./assets');
+const { ASSETS } = require('./assets');
+const { statics } = require('./statics');
 const pages = require('../pages');
 
 const router = express.Router();
 const startedAt = new Date();
 const DAY = 'public, max-age=86400';
-const YEAR = 'public, max-age=31536000, immutable';
 
-router.get('/assets/css/site.css', (req, res) => res.type('text/css').set('Cache-Control', YEAR).send(stylesheet));
-router.get('/assets/js/:file', (req, res, next) => {
-  if (!scripts.has(req.params.file)) return next();
-  return res.type('text/javascript').set('Cache-Control', YEAR).send(scripts.get(req.params.file));
-});
-router.get('/assets/3d/shapes.bin', (req, res, next) => {
-  // Sent as plain text so the compression step, which skips unknown binary types, shrinks it by half.
-  res.set({ 'Content-Type': 'text/plain; charset=x-user-defined', 'Cache-Control': YEAR });
-  fs.readFile(path.join(ASSETS, '3d', 'shapes.bin'), (err, data) => (err ? next(err) : res.end(data)));
-});
-router.use('/assets', express.static(ASSETS, {
-  index: false,
-  fallthrough: false,
-  // Pages always ask for ?v=<stamp>, so a year is safe; anything asked for without it gets a week.
-  setHeaders: (res) => res.setHeader('Cache-Control', res.req.query.v ? YEAR : 'public, max-age=604800'),
-}));
+router.use('/assets', statics);
 router.get('/favicon.ico', (req, res) => res.set('Cache-Control', 'public, max-age=604800').sendFile(path.join(ASSETS, 'img', 'favicon.ico'), (err) => { if (err && !res.headersSent) res.status(404).end(); }));
 
 const newest = (dir) => Math.max(...fs.readdirSync(dir, { withFileTypes: true }).map((e) => (e.isDirectory() ? newest(path.join(dir, e.name)) : fs.statSync(path.join(dir, e.name)).mtimeMs)));

@@ -8,6 +8,8 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
+const { settings } = require('../config');
+
 const ASSETS = path.join(__dirname, '..', '..', 'public', 'assets');
 const LAYERS = ['tokens', 'base', 'layout', 'parts', 'home', 'pages', 'print'];
 
@@ -24,7 +26,7 @@ const hash = crypto.createHash('sha256');
 for (const file of files) hash.update(file).update(fs.readFileSync(path.join(ASSETS, file)));
 const version = hash.digest('hex').slice(0, 10);
 
-const asset = (file) => `/assets/${file}?v=${version}`;
+const asset = (file) => `${settings.assets}/${file}?v=${version}`;
 const exists = (file) => files.includes(file);
 
 const stylesheet = LAYERS

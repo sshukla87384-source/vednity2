@@ -3,9 +3,6 @@
 const express = require('express');
 const { site } = require('../config');
 const auth = require('../features/auth');
-const codes = require('../features/codes');
-const dkim = require('../features/dkim');
-const google = require('../features/google');
 const details = require('../features/details');
 const leads = require('../features/leads');
 const projects = require('../features/projects');
@@ -13,6 +10,7 @@ const store = require('../features/store');
 const activity = require('../features/activity');
 const mail = require('../features/mail');
 const mails = require('../mails');
+const google = require('../features/google');
 const people = require('../features/people');
 const offers = require('../features/offers');
 const doors = require('../admin/door');
@@ -20,10 +18,11 @@ const enquiries = require('../admin/enquiries');
 const clients = require('../admin/clients');
 const work = require('../admin/work');
 const siteDesk = require('../admin/site');
-const { names, cookies, page, go, guard, small, large, headers, sameSite, signed, wantsJson, yes, no, enter, leave, lend, takeBack, inside, failed } = require('./private');
+const codeDoor = require('./codedoor');
+const { names, cookies, page, go, guard, small, large, headers, sameSite, signed, yes, no, enter, leave, inside, failed } = require('./private');
 
 const COOKIE = names('vednity');
-const safe = inside('admin', ['login', 'logout', 'setup', 'forgot', 'code', 'reset']);
+const safe = inside('admin', ['login', 'logout', 'code', 'setup', 'forgot', 'reset']);
 const device = (req) => cookies(req)[COOKIE.device];
 
 const router = express.Router();
@@ -38,9 +37,17 @@ router.get('/app.webmanifest', (req, res) => res.type('application/manifest+json
 
 /** Writes it in the activity list, and emails the owner when it matters. */
 const note = (req, kind, more = {}) => activity.record(kind, { ip: req.ip, agent: req.headers['user-agent'], to: auth.email(), ...more }).catch((err) => console.error('[admin] activity:', err && err.message));
-
-const owner = site.founder.split(' ')[0];
 const waiting = () => leads.list().filter((l) => l.stage === 'new' || leads.unread(l, 'owner')).length;
+const hello = (title) => { const n = waiting(); return { title, text: n ? `${n === 1 ? 'One enquiry is' : `${n} enquiries are`} waiting for you.` : 'Nothing is waiting. All clear.' }; };
+const owner = site.founder.split(' ')[0];
+
+const letIn = async (req, res, result) => { await note(req, 'in'); enter(res, COOKIE, result); return hello(`Welcome back, ${owner}.`); };
+const toCode = codeDoor(router, {
+  root: '/admin', cookie: COOKIE.code, kinds: auth.KINDS, frame: doors.base, isIn: (req) => Boolean(auth.session(cookies(req)[COOKIE.session])), enter: letIn,
+  finish: async (id, typed, req) => { const result = auth.finish(id, typed, { agent: req.headers['user-agent'] }); if (!result.ok) await note(req, 'badcode'); return result; },
+  signIn: (message) => doors.signIn({ error: message }),
+});
+
 router.get('/login', (req, res) => {
   if (auth.session(cookies(req)[COOKIE.session])) return go(res, safe(req.query.next));
   if (!auth.setupState().hasPassword) return go(res, '/admin/setup');
@@ -48,74 +55,34 @@ router.get('/login', (req, res) => {
 });
 router.post('/login', small, guard(async (req, res) => {
   const { email, password, next, stay } = req.body;
-  let result = await auth.signIn({ email, password, stay: Boolean(stay), ip: req.ip, agent: req.headers['user-agent'], device: device(req) });
-  if (result.unproven) {
-    if (mail.ready()) {
-      const from = activity.device(req.headers['user-agent']);
-      const started = codes.start({ purpose: 'adminLogin', email: auth.email(), ip: req.ip, data: { stay: Boolean(stay), next: safe(next) } });
-      if (started.ok && await mail.briefly(mail.send({ to: auth.email(), first: true, ...mails.code({ name: site.founder, code: started.code, purpose: 'adminLogin', from }) }), 9000)) { lend(res, COOKIE.code, started.ticket); return yes(req, res, '/admin/code'); }
-      result = started.ok ? { ok: false, status: 503, message: 'The code could not be sent just now. Try again in a minute.' } : started;
-    } else result = auth.letIn({ agent: req.headers['user-agent'], stay: Boolean(stay) });
-  }
+  const result = await auth.signIn({ email, password, stay: Boolean(stay), ip: req.ip, agent: req.headers['user-agent'], device: device(req) });
   if (result.wrong) await note(req, result.last ? 'locked' : 'wrong');
   if (!result.ok) return no(req, res, { status: 401, ...result }, () => doors.signIn({ error: result.message, next: safe(next), typed: String(email || '').slice(0, 120), stay: Boolean(stay) }));
-  await note(req, 'in');
-  enter(res, COOKIE, result);
-  return yes(req, res, safe(next));
+  if (result.ticket) { await note(req, 'code'); return toCode(req, res, result.ticket); }
+  return yes(req, res, safe(next), await letIn(req, res, result));
 }));
 router.get('/setup', (req, res) => {
   const state = auth.setupState();
   return state.ready ? page(res, doors.setup({ again: state.hasPassword })) : page(res, doors.closed(state), state.hasPassword ? 410 : 200);
 });
-/* A forgotten password: a code to the owner's email, then a new password. */
-const ticket = (req) => cookies(req)[COOKIE.code];
 router.get('/forgot', (req, res) => page(res, doors.forgot({ mailReady: mail.ready() })));
-router.post('/forgot', small, guard(async (req, res) => {
-  const typed = String(req.body.email || '').trim().toLowerCase().slice(0, 120);
+router.post('/forgot', small, (req, res) => {
   // The answer is the same, and comes as fast, whether or not the address is the right one.
-  const real = mail.ready() && auth.isOwner(typed);
-  const started = details.isEmail(typed) ? codes.start({ purpose: 'admin', email: typed, ip: req.ip, real }) : { ok: false, message: 'That email address looks incomplete.' };
-  if (!started.ok) return no(req, res, started, () => doors.forgot({ mailReady: mail.ready(), error: started.message, email: typed }));
-  if (real) { note(req, 'forgot'); mail.send({ to: typed, first: true, ...mails.code({ name: site.founder, code: started.code, purpose: 'admin' }) }); }
-  lend(res, COOKIE.code, started.ticket);
-  return yes(req, res, '/admin/code');
-}));
-const lastOf = (req) => { const record = codes.open(ticket(req)); return record && !record.passed ? record : null; };
-const showCode = (record, more = {}) => doors.code({ email: record.email, purpose: record.purpose, wait: codes.waitFor(record), minutes: codes.MINUTES, ...more });
-const startAgain = (req, res) => { takeBack(res, COOKIE.code); return no(req, res, { status: 410, message: 'This page was open for too long. Start again.' }, () => doors.forgot({ mailReady: mail.ready() })); };
-router.get('/code', (req, res) => { const record = lastOf(req); return record ? page(res, showCode(record, { sent: req.query.sent === '1' })) : go(res, '/admin/forgot'); });
-router.post('/code', small, guard(async (req, res) => {
-  const before = lastOf(req);
-  if (!before) return startAgain(req, res);
-  const answer = codes.check(ticket(req), req.body.code);
-  if (!answer.ok) return no(req, res, { field: 'code', message: answer.message }, () => showCode(before, { error: answer.message }));
-  if (before.purpose !== 'adminLogin') return yes(req, res, '/admin/reset', { title: 'That is the one.', text: 'Now choose a new password.' });
-  codes.drop(before);
-  takeBack(res, COOKIE.code);
-  enter(res, COOKIE, auth.letIn({ agent: req.headers['user-agent'], stay: Boolean(before.data.stay) }));
-  await note(req, 'in');
-  return yes(req, res, safe(before.data.next), { title: `Hello, ${owner}.`, text: 'We know this device now.' });
-}));
-router.post('/code/again', small, (req, res) => {
-  const result = codes.again(ticket(req), req.ip);
-  if (result.gone) return startAgain(req, res);
-  if (!result.ok) return no(req, res, { status: 429, again: result.wait || 0, message: result.message }, () => showCode(lastOf(req), { error: result.message }));
-  if (result.code) mail.send({ to: result.record.email, first: true, ...mails.code({ name: site.founder, code: result.code, purpose: result.record.purpose, from: activity.device(req.headers['user-agent']) }) });
-  return wantsJson(req) ? res.json({ ok: true, again: 45, message: `A new code is on its way to ${result.record.email}.` }) : go(res, '/admin/code?sent=1');
+  const link = mail.ready() ? auth.forgot(req.body.email) : null;
+  if (link) { note(req, 'forgot'); mail.send({ to: link.to, ...mails.reset(site.founder, `${site.origin}/admin/reset#key=${link.code}`, '30 minutes') }); }
+  page(res, doors.forgot({ sent: true }));
 });
-const proven = (req) => { const record = codes.passed(ticket(req), 'admin'); return Boolean(record) && auth.isOwner(record.email); };
-router.get('/reset', (req, res) => page(res, proven(req) ? doors.reset() : doors.closed({ by: 'reset' })));
+router.get('/reset', (req, res) => page(res, auth.resetReady() ? doors.reset() : doors.closed({ by: 'reset' })));
 for (const by of ['setup', 'reset']) {
   router.post(`/${by}`, small, guard(async (req, res) => {
     const { key, password, again } = req.body;
-    const result = await auth[by]({ key, password, again, proven: by === 'reset' && proven(req), ip: req.ip, agent: req.headers['user-agent'] });
+    const result = await auth[by]({ key, password, again, ip: req.ip, agent: req.headers['user-agent'] });
     const old = () => doors.closed({ ...auth.setupState(), by });
-    if (result.closed) return no(req, res, { status: 410, message: by === 'setup' ? 'This link has been used. Sign in instead.' : 'That took too long. Ask for a new code.' }, old);
+    if (result.closed) return no(req, res, { status: 410, message: by === 'setup' ? 'This link has been used. Sign in instead.' : 'This link is too old. Ask for a new one.' }, old);
     if (!result.ok) return no(req, res, result, () => doors[by]({ error: { [result.field || 'form']: result.message }, key: String(key || '').slice(0, 300), again: auth.setupState().hasPassword }));
     await note(req, 'setup');
-    if (by === 'reset') { codes.drop(codes.passed(ticket(req), 'admin')); takeBack(res, COOKIE.code); }
     enter(res, COOKIE, result);
-    return yes(req, res, '/admin');
+    return yes(req, res, '/admin', hello(`Locked in, ${owner}.`));
   }));
 }
 
@@ -151,6 +118,16 @@ post('/enquiries/:id', (req, res, next) => {
   leads.mark(req.params.id, { stage: req.body.stage, note: req.body.note });
   return go(res, `/admin/enquiries/${req.params.id}?done=noted`);
 });
+post('/enquiries/:id/price', async (req, res, next) => {
+  const lead = leads.find(req.params.id);
+  const person = lead && lead.account ? people.get(lead.account) : null;
+  if (!person) return next();
+  const quote = leads.price(lead.id, req.body);
+  if (!quote) return go(res, `/admin/enquiries/${lead.id}?done=noprice#price`);
+  if (['new', 'lost', 'done'].includes(lead.stage)) leads.mark(lead.id, { stage: 'talking' });
+  await mail.briefly(mail.send({ to: person.email, ...mails.quoted(lead, person, quote) }), 5000);
+  return go(res, `/admin/enquiries/${lead.id}?done=priced#price`);
+});
 post('/enquiries/:id/say', async (req, res, next) => {
   const lead = leads.find(req.params.id);
   const person = lead && lead.account ? people.get(lead.account) : null;
@@ -182,7 +159,7 @@ post('/clients/:client/open', (req, res) => { people.block(req.client.id, false)
 post('/clients/:client/erase', (req, res) => { people.erase(req.client.id); go(res, '/admin/clients?done=erased'); });
 
 router.param('offer', (req, res, next, id) => { req.offer = offers.get(id); return req.offer ? next() : next('route'); });
-const showOffer = (req, res, more = {}) => page(res, clients.offerPage({ ...base(req), offer: offers.get(req.offer.id), ready: people.wantOffers().length, bulk: mail.bulk(), paused: offers.paused(), me: auth.email(), ...more }));
+const showOffer = (req, res, more = {}) => page(res, clients.offerPage({ ...base(req), offer: offers.get(req.offer.id), ready: people.wantOffers().length, paused: offers.paused(), me: auth.email(), ...more }));
 router.get('/offers/new', (req, res) => page(res, clients.offerForm(base(req))));
 router.get('/offers/:offer', (req, res) => showOffer(req, res));
 router.get('/offers/:offer/change', (req, res) => (req.offer.state === 'draft' ? page(res, clients.offerForm({ ...base(req), offer: req.offer, id: req.offer.id })) : go(res, `/admin/offers/${req.offer.id}`)));
@@ -223,12 +200,8 @@ post('/work/:id/front', (req, res) => { projects.toFront(req.params.id); go(res,
 post('/work/:id/erase', (req, res) => { projects.remove(req.params.id); go(res, '/admin/work?done=erased'); });
 
 /* Site */
-const showSite = async (req, res, more = {}, status = 200) => page(res, siteDesk.site({ ...base(req), route: mail.route(), signing: mail.route() === 'server' ? { name: dkim.name(), record: dkim.record(), ...await dkim.check() } : null, values: { ...details.current(), ...more.typed }, errors: more.errors, mailResult: more.mailResult }), status);
+const showSite = async (req, res, more = {}, status = 200) => page(res, siteDesk.site({ ...base(req), post: await mail.status(), google: { on: await google.watch(), back: google.back }, values: { ...details.current(), ...more.typed }, errors: more.errors, mailResult: more.mailResult }), status);
 router.get('/site', guard((req, res) => showSite(req, res)));
-post('/site/google', (req, res) => {
-  const result = details.saveGoogle(req.body);
-  return result.ok ? go(res, `/admin/site?done=${google.on() ? 'google' : 'ungoogled'}#google`) : showSite(req, res, { errors: result.errors, typed: { google_id: req.body.google_id } }, 422);
-});
 post('/site/contact', (req, res) => {
   const result = details.saveContact(req.body);
   return result.ok ? go(res, '/admin/site?done=saved') : showSite(req, res, { errors: result.errors, typed: { ...req.body, days: [].concat(req.body.days || []) } }, 422);
@@ -240,6 +213,11 @@ post('/site/mail', (req, res) => {
   return showSite(req, res, { errors: result.errors, typed: { kind, mail_user: user, mail_to: to } }, 422);
 });
 post('/site/mail/test', async (req, res) => showSite(req, res, { mailResult: await mail.test() }));
+post('/site/google', (req, res) => {
+  const result = details.saveGoogle(req.body);
+  if (result.ok) return go(res, `/admin/site?done=${result.removed ? 'ungoogle' : 'google'}#google`);
+  return showSite(req, res, { errors: result.errors, typed: { google_id: String(req.body.google_id || '').slice(0, 200) } }, 422);
+});
 post('/site/counting', (req, res) => {
   const result = details.saveCounting(req.body);
   return result.ok ? go(res, '/admin/site?done=saved') : showSite(req, res, { errors: result.errors, typed: { ga4: req.body.ga4, meta_pixel: req.body.meta_pixel } }, 422);

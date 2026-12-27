@@ -15,7 +15,7 @@ npm test         # checks every page, form and file
 | `src/content` | All the words. `services.js` (nine services in three groups), `home.js`, `work.js` (the sample campaign), `audit.js` (the website check), `legal.js` (five policies) |
 | `src/pages` | One template per page. `index.js` lists every page and its address; the server, the sitemap and the tests read that list |
 | `src/ui` | Pieces the pages share: header and footer (`layout.js`), buttons, cards and films (`parts.js`), forms (`forms.js`), search data (`schema.js`) |
-| `src/features` | `check.js` reads and scores a website. `leads.js` checks, stores and emails enquiries. `auth.js` is the admin sign-in, `people.js` client accounts, `offers.js` offer emails, `details.js` the contact details and mailbox, `projects.js` client work, `store.js` the files they are kept in |
+| `src/features` | `check.js` reads and scores a website. `leads.js` checks, stores and emails enquiries. `auth.js` is the admin sign-in, `people.js` client accounts, `codes.js` the emailed codes, `google.js` "Continue with Google", `mail.js` and `seal.js` sending and signing email, `offers.js` offer emails, `details.js` the contact details and mailbox, `projects.js` client work, `store.js` the files they are kept in |
 | `src/admin` | The admin's pages |
 | `src/account` | The pages of a client's account |
 | `src/mails` | Every email the site sends |
@@ -46,7 +46,7 @@ The sets are live 3D (`js/light.js`, about 200 lines of WebGL, no library). Comp
 
 Each one is saved first, to `leads.jsonl` in the data folder (`~/vednity-data`, outside the app, so a deploy never removes it), and then emailed if mail is set up. Suspected spam goes to `spam.jsonl`.
 
-Emails go out from the hosting server until a mailbox is connected; see Emails below. To connect one, open the admin, Site, Emails to you. The same can be set in hPanel with `SMTP_USER`, `SMTP_PASS` and `LEADS_TO`; what is saved in the admin wins. `DATA_DIR` moves the data folder.
+`DATA_DIR` moves the data folder. `LEADS_TO` sends the copies somewhere else than `ADMIN_EMAIL`.
 
 ## The admin
 
@@ -56,34 +56,39 @@ Emails go out from the hosting server until a mailbox is connected; see Emails b
 
 **First password.** Set `ADMIN_SETUP_KEY` (16 or more letters and numbers) in hPanel, then open `/admin/setup`. The link `/admin/setup#key=...` fills the key in; browsers do not send the part after `#` to a server. `ADMIN_SETUP_EXPIRES`, a date such as `2027-01-05`, closes it after that day. A key works once.
 
-**New device.** The password alone is not enough on a device the admin has not seen, or after several wrong tries: a code goes to the sign-in email.
+**A new device.** The right password is not enough there, or after three wrong ones: a six-digit code goes to the owner's email first. If email ever fails, a new `ADMIN_SETUP_KEY` still opens the door.
 
-**Forgotten password.** "Forgot the password?" emails a code, and then you choose a new password. If emails do not arrive, put a new `ADMIN_SETUP_KEY` in hPanel and open `/admin/setup` again. Every device is signed out.
+**Forgotten password.** "Forgot the password?" emails a link that works once, for 30 minutes. Or put a new `ADMIN_SETUP_KEY` in hPanel and open `/admin/setup` again. Every device is signed out.
 
 ## Client accounts
 
-`/account`: a client signs up, sends requests, sees where each one stands and writes to the owner about it. The owner answers from the enquiry in the admin.
+`/account`: a client sends requests, gets a price and agrees to it, sees where each request stands, and writes to the owner. The owner answers, and writes the price, on the enquiry in the admin. An open page fetches new messages every 20 seconds.
 
-- Nobody gets an account without a code from the email they typed. The password, the phone number and the yes to the terms wait in `codes/` until then, for an hour at most. Six digits, ten minutes, five tries, a new one after 45 seconds, and only in the browser that asked (`features/codes.js`).
-- The yes to the terms and the yes to offers are two boxes, neither ticked beforehand. When they said yes, and to which version of the terms, is kept with the account and shown in the admin.
-- Signing in on a device we have not seen, or after several wrong tries, asks for a code too.
-- **Continue with Google** appears once a Client ID is saved in the admin, under Site. Google's own button gives the page a signed note, and `features/google.js` checks it. If Google does not run the mailbox, the address is still checked with a code.
-- **Clients** in the admin lists everyone. "They forgot their password" makes a link the owner can hand over on WhatsApp, for someone who cannot read their email.
-- **Offers** go only to clients who ticked the box and confirmed their address. Each has a link that stops them, also the one-tap kind mail programs show. At most 350 go out in a day, so the mailbox stays under Gmail's limit; the rest follow by themselves. They need a connected mailbox.
+- **Signing up** takes a code. The details wait in `codes/` and there is no account until the six digits from the email come back. The tick for the terms is required; the account keeps when it was given and the date of the policies at that time.
+- **Signing in** takes a code when it looks unusual: a device that has not signed in to this account before, or three wrong passwords in the last hour. Accounts older than the codes prove their address once.
+- **Codes** work for 15 minutes and five tries. At most five an hour go to one address. The code itself is never stored.
+- **Google** needs a client ID and secret, saved in the admin under Site (or `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`). The admin lists the steps. The redirect address is `https://vednity.in/account/google/done`. Until both are there, no button is shown. Nothing from Google loads on our pages.
+- **Clients** in the admin lists everyone. "They forgot their password" makes a link the owner can hand over on WhatsApp.
+- **Offers** go only to clients who ticked the box. Each has a link that stops them, also the one-tap kind mail programs show. At most 50 go out in a day through the server and 350 through a mailbox; the rest follow by themselves.
 
 ## How sign-in is protected
 
 Only scrypt hashes of passwords and hashes of session keys are stored. Cookies cannot be read by scripts. Five wrong passwords stop that visitor for 15 minutes; a device that has signed in before keeps its own count, so nobody can lock the owner or a client out. Forms are accepted only from this site and with a key tied to the session. These pages are never cached or indexed.
 
-The sign-in and password pages are ordinary forms (`js/door.js`). Only the page for the code from an email has the padlock: `js/code.js`, with `js/lock.js` drawn by the same engine as the rest (`js/light.js`) from `3d/lock.bin`. Phones that cannot draw it get the pictures in `img/lock`.
+The padlock on the sign-in pages is `js/lock.js`, drawn by the same engine as the rest (`js/light.js`) from `3d/lock.bin`. `js/code.js` draws the six number wheels over the box for the emailed code. Phones that cannot draw it get the pictures in `img/lock`.
 
 ## Emails
 
-`src/mails/index.js` holds every email: words, plain text and design. The pictures are in `img/mail`. The owner gets each enquiry, new accounts, client messages, and sign-in alerts; clients get codes, a welcome, answers, and offers if they want them.
+`src/mails/index.js` holds every email. An email is a list of blocks, and the designed and the plain version are both made from it. All that matters is text, so it reads well with pictures blocked and in dark mode.
 
-They leave in one of two ways. With a mailbox saved in the admin, through that mailbox. Without one, through the hosting server's own mail program, signed by the site (`features/dkim.js`): the key pair is made on the server, stays in the data folder, and its public half is a TXT record in the DNS, `site1._domainkey`. The admin, under Site, shows whether DKIM, SPF and DMARC are in place. Hostinger lets about 100 server emails a day through; the last ones are kept for codes. To test delivery, write addresses in `mail-check-to.txt` in the data folder, one a line, each with `code`, `welcome` or `enquiry` after it: samples go out at the next start. The server's emails go without pictures and without a separate answer address, because spam filters mistrust both.
+They leave by the first way that is set up:
 
-On Hostinger the data folder is `domains/vednity.in/vednity-data`, beside `public_html`, where no web address reaches it. It holds `leads.jsonl`, `spam.jsonl`, `notes.json`, `threads/`, `people/`, `codes/`, `dkim.json`, `offers.json`, `offers/`, `site.json`, `projects.json`, `media/`, `admin.json`, `activity.jsonl`, `secret.txt` and two files that count wrong passwords. Back up this folder to back up everything people have entered.
+1. A mailbox saved in the admin, under Site (or `SMTP_USER` and `SMTP_PASS` in hPanel).
+2. The hosting server's own mail program, from `hello@vednity.in` (`MAIL_FROM` changes it, `SENDMAIL_PATH=off` switches it off). It needs no password.
+
+**Why they do not land in spam.** Hostinger's server sends with its own return address, so SPF alone proves nothing about vednity.in. `seal.js` therefore signs each message (DKIM) with a key it makes once and keeps in the data folder, `mail-key.pem`. The public half has to stand in the domain's DNS as a TXT record; the admin, under Site, says whether it does and shows the record if not, and so does the log at start-up. If the data folder is ever lost, a new key is made and a new record is needed. DMARC tells mail programs to distrust anything from vednity.in without such a signature.
+
+On Hostinger the data folder is `domains/vednity.in/vednity-data`, beside `public_html`, where no web address reaches it. It holds `leads.jsonl`, `spam.jsonl`, `notes.json`, `threads/`, `people/`, `codes/`, `mail-key.pem`, `offers.json`, `offers/`, `site.json`, `projects.json`, `media/`, `admin.json`, `activity.jsonl`, `secret.txt` and three files that count tries. Back up this folder to back up everything people have entered.
 
 ## The website check
 

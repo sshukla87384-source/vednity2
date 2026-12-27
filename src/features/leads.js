@@ -7,7 +7,7 @@
  * outside the app folder, so they survive redeploys:
  *   leads.jsonl  real enquiries, one JSON object per line
  *   spam.jsonl   submissions that looked automated
- *   notes.json   what happened to each one since: its stage, the owner's private note, the last message
+ *   notes.json   what happened to each one since: its stage, the owner's private note, the last message, the price
  *   threads/     messages between the client and the owner, one file per enquiry
  */
 const crypto = require('crypto');
@@ -49,6 +49,8 @@ const clean = (value, max) => String(value === undefined || value === null ? '' 
   .trim()
   .slice(0, max);
 
+const WHEN = ['This month', 'In one to three months', 'No hurry'];
+
 function validate(body = {}) {
   const lead = {
     name: clean(body.name, 80),
@@ -58,6 +60,9 @@ function validate(body = {}) {
     // The form lets people tick several things; keep only answers we offered.
     need: [].concat(body.need || []).map((item) => clean(item, 60)).filter((item, i, all) => needs.includes(item) && all.indexOf(item) === i).join(', '),
     message: clean(body.message, 2000),
+    // Asked only in the form inside an account.
+    ...(WHEN.includes(body.when) ? { when: body.when } : {}),
+    ...(clean(body.budget, 60) ? { budget: clean(body.budget, 60) } : {}),
     page: clean(body.page, 200),
     checkedSite: clean(body.checked_site, 300),
     checkedScore: clean(body.checked_score, 20),
@@ -96,7 +101,7 @@ function spamCheck(lead, body = {}) {
 /* ---------- Email ---------- */
 
 /** A copy of the enquiry for the owner. Replying to it writes to the person who asked. */
-const notify = (lead, id) => mail.send({ ...mails.enquiry(lead, id), replyTo: lead.email });
+const notify = (lead, id) => mail.send({ ...mails.enquiry(lead, id, mail.route() === 'mailbox'), replyTo: lead.email });
 
 /* ---------- Public API ---------- */
 
@@ -163,6 +168,7 @@ const STAGES = [
   { id: 'new', label: 'New' },
   { id: 'talking', label: 'Talking' },
   { id: 'won', label: 'Won' },
+  { id: 'done', label: 'Delivered' },
   { id: 'lost', label: 'Closed' },
 ];
 const NOTES = 'notes.json';
@@ -210,6 +216,23 @@ async function say(id, from, words) {
   note(id, { last: message, [from === 'owner' ? 'ownerSaw' : 'clientSaw']: message.at });
   return message;
 }
+/** The price of the work, written by the owner. The client agrees to it in their account. A new price has to be agreed to again. */
+const price = (id, body) => {
+  const quote = { amount: clean(body.amount, 40), covers: clean(body.covers, 1500), at: new Date().toISOString() };
+  if (!/\d/.test(quote.amount) || quote.covers.length < 5) return null;
+  note(id, { quote });
+  return quote;
+};
+/** `at` is the price the client was looking at, so nobody agrees to one that has just changed. */
+function agree(lead, at) {
+  if (!lead.quote || lead.quote.agreed || lead.quote.at !== at) return null;
+  const quote = { ...lead.quote, agreed: new Date().toISOString() };
+  note(lead.id, { quote, stage: 'won' });
+  return quote;
+}
+/** Something waits for the client: an answer they have not read, or a price they have not agreed to. */
+const waits = (lead) => (lead.quote && !lead.quote.agreed && !['lost', 'done'].includes(lead.stage) ? 'price' : unread(lead, 'client') ? 'answer' : '');
+
 /** Is the newest message from the other side, and not read yet? */
 const unread = (lead, side) => Boolean(lead.last && lead.last.from !== side && lead.last.at > (lead[`${side}Saw`] || ''));
 const saw = (lead, side) => { if (unread(lead, side)) note(lead.id, { [`${side}Saw`]: lead.last.at }); };
@@ -219,4 +242,4 @@ const belongs = (lead, person) => lead.account === person.id || (person.verified
 const ofPerson = (person) => list().filter((lead) => belongs(lead, person));
 const detach = (account) => ['leads.jsonl', 'spam.jsonl'].forEach((name) => store.editLines(name, (lead) => { if (lead.account !== account) return null; const { account: gone, ...rest } = lead; return rest; }));
 
-module.exports = { thread, say, unread, saw, ofPerson, detach, submit, validate, spamCheck, issueToken, tokenAge, rateLimiter, STAGES, list, find, mark, erase, notSpam };
+module.exports = { WHEN, price, agree, waits, thread, say, unread, saw, ofPerson, detach, submit, validate, spamCheck, issueToken, tokenAge, rateLimiter, STAGES, list, find, mark, erase, notSpam };

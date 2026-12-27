@@ -14,9 +14,9 @@ const { link, text } = require('./details');
 const { savePicture, removePicture } = require('./projects');
 
 const FILE = 'offers.json';
-// Offers go out only through a mailbox: the hosting server sends too few a day.
-// Gmail stops a mailbox at 500 a day. Staying below it keeps enquiries and alerts going out.
-const A_DAY = 350;
+// Gmail stops a mailbox at 500 a day. Through the server we stay far lower: a new sender that suddenly mails
+// many people is taken for spam, and then the sign-in codes suffer too.
+const aDay = () => (mail.route() === 'mailbox' ? 350 : 30);
 const DAY = 24 * 3600 * 1000;
 const read = () => { const list = store.readJson(FILE, []); return Array.isArray(list) ? list : []; };
 const write = (list) => store.writeJson(FILE, list);
@@ -60,7 +60,7 @@ const lately = () => read().flatMap((o) => o.stamps || []).filter((t) => Date.no
 /** Starts sending to everyone who wants offers at this moment. */
 function start(id) {
   const to = people.wantOffers().map((p) => p.id);
-  if (!to.length || !mail.bulk() || (get(id) || {}).state !== 'draft') return 0;
+  if (!to.length || !mail.ready() || (get(id) || {}).state !== 'draft') return 0;
   change(id, () => ({ state: 'sending', to, started: new Date().toISOString(), done: 0, failed: 0, stamps: [] }));
   work();
   return to.length;
@@ -76,7 +76,7 @@ async function work() {
       const taken = new Set(claims(id));
       const next = offer.to.find((person) => !taken.has(`${person}.txt`));
       if (!next) { change(id, () => ({ state: 'sent', ended: new Date().toISOString() })); continue; }
-      if (lately() >= A_DAY || !mail.bulk()) return;
+      if (lately() >= aDay() || !mail.ready()) return;
       if (!store.claim(`offers/${id}/${next}.txt`, new Date().toISOString())) continue;
       const person = people.get(next);
       // Someone may have stopped offers, or closed the account, since the sending began.
@@ -93,4 +93,4 @@ async function work() {
 /** Called at start-up and now and then, so an offer the host interrupted carries on. */
 const resume = () => { if (read().some((o) => o.state === 'sending')) work(); };
 
-module.exports = { all: read, get, save, erase, start, sample, resume, paused: () => lately() >= A_DAY, preview: (offer) => mails.offer(offer, { id: '000000000000', name: 'Asha' }, '#').html };
+module.exports = { all: read, get, save, erase, start, sample, resume, paused: () => lately() >= aDay(), preview: (offer) => mails.offer(offer, { id: '000000000000', name: 'Asha' }, '#').html };

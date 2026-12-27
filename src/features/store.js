@@ -17,6 +17,7 @@ let durable = false;
 function dir() {
   if (folder) return folder;
   // The second and third choices keep the site working, but a deploy or a restart may clear them.
+  if (settings.onlyThatDir) { fs.accessSync(settings.dataDir, fs.constants.W_OK); folder = settings.dataDir; durable = true; return folder; }
   const choices = [settings.dataDir, path.join(__dirname, '..', '..', 'data'), os.tmpdir()];
   for (const choice of choices) {
     try {
@@ -103,6 +104,9 @@ function editLines(name, change) {
   return edited;
 }
 
+/** A secret of our own, made once. Signs what only this website may have made. */
+const secret = () => { let text = readText('secret.txt').trim(); if (!text) { claim('secret.txt', crypto.randomBytes(32).toString('base64url')); text = readText('secret.txt').trim(); } return text; };
+
 const changedAt = (name) => { try { return fs.statSync(file(name)).mtimeMs; } catch { return 0; } };
 
-module.exports = { dir, file, append, write, writeJson, readJson, readLines, takeLines, editLines, claim, remove, readText, names, changedAt, isDurable: () => { dir(); return durable; } };
+module.exports = { dir, file, append, write, writeJson, readJson, readLines, takeLines, editLines, claim, remove, readText, names, secret, changedAt, isDurable: () => { dir(); return durable; } };

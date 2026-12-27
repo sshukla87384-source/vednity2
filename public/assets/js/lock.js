@@ -1,6 +1,8 @@
 /**
- * The padlock above the code from the email: a body, a shackle and four number wheels, drawn by light.js.
- * Every digit turns a wheel. A wrong code shakes the lock, the right one opens it and turns it into the tick.
+ * The padlock on the sign-in pages: a body, a shackle and four number wheels, drawn by light.js.
+ * Every key turns a wheel, though never to the digit that was typed. A wrong password shakes the
+ * lock, a right one opens it and turns it into the tick. When someone makes an account the lock
+ * starts open and snaps shut instead.
  */
 import { lightSet, mul, place } from './light.js';
 

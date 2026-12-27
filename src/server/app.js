@@ -2,7 +2,6 @@
 /** Puts the site together: guards, files, pages, enquiries, the admin, client accounts, then errors. */
 const express = require('express');
 const compression = require('compression');
-const { settings } = require('../config');
 const guards = require('./guards');
 const files = require('./files');
 const pages = require('./pages');
@@ -10,13 +9,12 @@ const { api, form } = require('./api');
 const admin = require('./admin');
 const account = require('./account');
 const media = require('./media');
+const { site, settings } = require('../config');
 
 const app = express();
 app.disable('x-powered-by');
-// On Hostinger a visitor comes through three addresses. Without this everybody would share one limit on codes and passwords.
+// On Hostinger a visitor comes through three addresses. With fewer, everybody would share one limit on tries.
 app.set('trust proxy', Number(process.env.TRUST_PROXY) || (settings.production ? 3 : 1));
-let told = !settings.production;
-app.use((req, res, next) => { if (!told) { told = true; console.log(`[server] visitors arrive through ${String(req.headers['x-forwarded-for'] || '').split(',').filter(Boolean).length} forwarded address(es)`); } next(); });
 app.use(...guards);
 app.use(compression());
 app.use('/media', media);
@@ -26,7 +24,9 @@ app.use(pages.router);
 app.use('/api', api);
 app.use(form);
 app.use('/admin', admin);
-app.use('/account', account.router);
+// Clients of both websites sign in at vednity.com. Here only the links in emails already sent keep working.
+const elsewhere = site.accounts !== site.origin;
+app.use('/account', (req, res, next) => (!elsewhere || /^\/stop\/?$/.test(req.path) ? next() : req.method === 'GET' ? res.redirect(302, `${site.accounts}${req.originalUrl}`) : res.status(410).type('text/plain').send(`Sign in at ${site.accounts}/account`)), account.router);
 
 app.use((req, res) => pages.notFound(res));
 

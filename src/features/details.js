@@ -64,7 +64,7 @@ function apply() {
   const mail = s.mail && s.mail.user && s.mail.pass ? s.mail : null;
   Object.assign(settings.smtp, first.smtp, mail ? { ...MAIL_HOSTS[mail.kind] || MAIL_HOSTS.hostinger, user: mail.user, pass: mail.pass, from: mail.user, to: mail.to || mail.user } : {});
   Object.assign(settings.analytics, first.analytics, s.counting || {});
-  Object.assign(settings.google, first.google, s.google || {});
+  Object.assign(settings.google, first.google, s.google ? { id: s.google.id || s.google.clientId || '' } : {});
 }
 
 /** Picks up a change, also one made by another copy of the app. True when something is different. */
@@ -163,11 +163,12 @@ function saveCounting(body) {
   return { ok: true };
 }
 
+/** The ID Google gives a website that offers "Continue with Google". Empty switches it off. */
 function saveGoogle(body) {
-  const clientId = text(body.google_id, 120);
-  if (clientId && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(clientId)) return { ok: false, errors: { google_id: 'It ends with .apps.googleusercontent.com. Copy the Client ID, not the secret.' } };
-  save({ google: { clientId } });
-  return { ok: true };
+  const id = body.remove ? '' : text(body.google_id, 200);
+  if (id && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(id)) return { ok: false, errors: { google_id: 'It ends with .apps.googleusercontent.com. Copy the client ID, not the secret.' } };
+  save({ google: { id } });
+  return { ok: true, removed: !id };
 }
 
 /** What the admin forms show. The mailbox password is never sent back to the browser. */
@@ -179,8 +180,8 @@ function current() {
     phone: site.phoneDisplay, whatsapp: phoneText(site.whatsapp), email: site.email, days: site.openDays, opens: site.opens, closes: site.closes, ...social,
     // Before a mailbox is saved, the form suggests the owner's own address.
     kind: (mail && mail.kind) || (settings.adminEmail.endsWith('@gmail.com') ? 'gmail' : 'hostinger'), mail_user: (mail && mail.user) || settings.adminEmail, mail_to: (mail && mail.to) || '', hasMail: Boolean(mail && mail.pass),
-    mailReady: Boolean(settings.smtp.user && settings.smtp.pass), mailGoesTo: settings.smtp.to,
-    ga4: settings.analytics.ga4, meta_pixel: settings.analytics.metaPixel, google_id: settings.google.clientId,
+    google_id: settings.google.id,
+    ga4: settings.analytics.ga4, meta_pixel: settings.analytics.metaPixel,
   };
 }
 

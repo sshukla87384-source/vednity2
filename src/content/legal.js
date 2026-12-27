@@ -20,17 +20,18 @@ module.exports = {
           list: [
             'Enquiry form: your name, your phone or WhatsApp number, your email address if you give one, your business name or website if you give one, the service you chose, and your message.',
             'Website check: the website address you type and the results of the check. If you then ask for a full audit, that address and score are attached to your enquiry.',
-            'Account, if you make one: your name, email address, phone number if you give one, whether you want offers, and the messages you write to us in it. Your password is stored only in a scrambled form that we cannot read.',
+            'Account, if you make one: your name, email address, phone number if you give one, whether you want offers, when you agreed to our terms, the prices we agree on, and the messages you write to us in it. For safety we also keep the devices you are signed in on and when you signed in. Your password is stored only in a scrambled form that we cannot read.',
+            'Google, if you choose "Continue with Google": your name, your email address and the number Google uses for your account. We see nothing else in your Google account and cannot post or change anything there.',
             'WhatsApp, phone and email: if you contact us there, we receive whatever you send through those services.',
             'Server logs: your IP address, browser type, the page requested and the time. Our hosting provider keeps these for security. We also keep a record, for up to 90 days, of attempts to open the private page where our own team signs in.',
           ],
-          after: ['We do not ask for payment details, identity documents or passwords on this website.'],
+          after: ['We do not ask for payment details or identity documents on this website, and we never ask for your password or a sign-in code by phone, email or chat.'],
         },
         {
           title: 'Why we use it',
           list: [
             'To reply to your enquiry and prepare the audit or quote you asked for.',
-            'To run your account: signing you in, showing your requests, and emailing you a welcome, our answers and the codes that prove an email address or a sign-in is yours.',
+            'To run your account: signing you in, checking with an emailed code that it is you, showing your requests, and emailing you a welcome, prices, our answers and links you ask for.',
             'To send you offers by email, only if you ticked the box for them. Every offer has a link that stops them at once.',
             'To do the work, if you become a client.',
             'To keep the website secure and to stop spam and abuse.',
@@ -39,23 +40,22 @@ module.exports = {
         },
         {
           title: 'Your consent, and how to withdraw it',
-          body: ['We hold the details in an enquiry because you chose to send them. You can withdraw that consent at any time by email or WhatsApp. We will then stop using your details and delete them, unless the law requires us to keep a record.', 'When you make an account you tick a box to agree to our terms, and you prove that the email address is yours, with a code or through Google. We keep the date of that agreement and the version you agreed to. Offers are a separate box, and you can take that back at any time, under Details or with the link in every offer.'],
+          body: ['We hold the details in an enquiry because you chose to send them. You can withdraw that consent at any time by email or WhatsApp. We will then stop using your details and delete them, unless the law requires us to keep a record. For an account we ask for your agreement when you make it and note the date. You take it back by closing the account.'],
         },
         {
           title: 'Cookies and tracking',
-          body: ['This website works without cookies unless you sign in to an account, which needs a few to keep you signed in. If we use analytics or advertising tools, a notice asks you first and nothing loads until you agree. The cookie policy on this site has the detail.'],
+          body: ['This website works without cookies unless you sign in to an account, which needs one to keep you signed in. If we use analytics or advertising tools, a notice asks you first and nothing loads until you agree. The cookie policy on this site has the detail.'],
         },
         {
           title: 'Who else handles your details',
           body: [
-            'Hostinger hosts this website and its files. Email reaches us through our email provider, and WhatsApp messages pass through WhatsApp. If you allow visit counting, Google or Meta process usage data under their own terms.',
-            'If you choose Continue with Google, Google tells us your name, your email address and an account number, and we keep these with your account. We do not get your Google password, your contacts or anything else. Google\'s button loads on our sign-in pages, so Google can see that the page was opened.',
+            'Hostinger hosts this website and its files. Our emails leave through Hostinger and the mail service it uses, email reaches us through our email provider, and WhatsApp messages pass through WhatsApp. If you continue with Google, Google knows that you signed in here. If you allow visit counting, Google or Meta process usage data under their own terms.',
             'We do not pass your details to anyone else unless the law requires it.',
           ],
         },
         {
           title: 'Where it is kept, and for how long',
-          body: ['Enquiries are stored on servers run by our hosting provider, which may be outside India. We keep them while we are in conversation with you, and afterwards only for as long as business and tax records require. Then we delete them. You can close your account yourself, under Details, and it is erased at once. Requests you sent before that stay as enquiries until you ask us to erase them.'],
+          body: ['Enquiries are stored on servers run by our hosting provider, which may be outside India. We keep them while we are in conversation with you, and afterwards only for as long as business and tax records require. Then we delete them. You can close your account yourself, under You, and it is erased at once. Requests you sent before that stay as enquiries until you ask us to erase them.'],
         },
         {
           title: 'How we protect it',
@@ -63,7 +63,7 @@ module.exports = {
         },
         {
           title: 'Emails you can expect',
-          body: ['If you make an account, we email you a welcome, answers to your requests, and a code when you make an account, choose a new password or sign in on a new device. Offers come only if you ticked the box for them and confirmed your address. An enquiry alone never puts you on a mailing list.'],
+          body: ['If you make an account, we email you a code to confirm your address, a welcome, prices and answers to your requests, links you ask for, and a note or a code when a sign-in looks unusual. Offers come only if you ticked the box for them and confirmed your address. An enquiry alone never puts you on a mailing list.'],
         },
         {
           title: 'Children',
@@ -105,11 +105,11 @@ module.exports = {
         },
         {
           title: 'Accounts',
-          body: ['You can make an account to follow your requests and write to us. Use your own details, keep your password and the codes we email you to yourself, and tell us if you think someone else has used them. We may close an account that is used to send spam or to harm others. You can close yours at any time.'],
+          body: ['You can make an account to follow your requests and write to us. Use your own details, keep your password and the codes we email you to yourself, and tell us if you think someone else has used it. We may close an account that is used to send spam or to harm others. You can close yours at any time.'],
         },
         {
           title: 'Enquiries and quotes',
-          body: ['Sending an enquiry does not create a contract, and nothing on this website is a binding offer. A quote counts only when it is in writing, and only for the period stated in it.'],
+          body: ['Sending an enquiry does not create a contract, and nothing on this website is a binding offer. A quote counts only when it is in writing, and only for the period stated in it. If you press "Yes, go ahead" on a price in your account, you accept that price and what it covers, and these terms and the refund policy apply to the work.'],
         },
         {
           title: 'Fees and refunds',
@@ -225,7 +225,7 @@ module.exports = {
       sections: [
         {
           title: 'What is stored by default',
-          body: ['Nothing. The pages, the website check and the enquiry form all work without cookies. If you sign in to an account, we set a few cookies of our own: one keeps you signed in, for 30 days at most; one lets us recognise this device, so we ask for a code only on new ones; one holds your first name, so the menu can greet you; and one, for an hour at most, goes with a code we have emailed. If you use Continue with Google, Google sets its own cookies on its own pages. None of ours is used to follow what you do.'],
+          body: ['Nothing. The pages, the website check and the enquiry form all work without cookies. If you sign in to an account, we set two cookies of our own: one keeps you signed in, for 30 days at most, and one lets us recognise this device, so that a stranger guessing passwords cannot lock you out. While you sign in, a third one may last for a few minutes, so that we know which code or which Google sign-in belongs to you. None of them is used to follow what you do.'],
         },
         {
           title: 'What changes if you allow visit counting',

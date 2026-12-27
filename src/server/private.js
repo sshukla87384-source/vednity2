@@ -5,15 +5,13 @@ const { settings } = require('../config');
 
 const cookieBase = { httpOnly: true, secure: settings.production, sameSite: 'lax', path: '/' };
 /** The __Host- prefix makes browsers refuse the cookie unless it is secure and belongs to this exact address. */
-const names = (word) => { const start = settings.production ? '__Host-' : ''; return { session: `${start}${word}`, device: `${start}${word}-device`, code: `${start}${word}-code`, nonce: `${start}${word}-google` }; };
+const names = (word) => { const start = settings.production ? '__Host-' : ''; return { session: `${start}${word}`, device: `${start}${word}-device`, code: `${start}${word}-code`, google: `${start}${word}-google` }; };
 const cookies = (req) => Object.fromEntries(String(req.headers.cookie || '').split(';').map((part) => part.trim().split('=')).filter(([name]) => name).map(([name, ...rest]) => [name, rest.join('=')]));
 
 const page = (res, markup, status = 200) => res.status(status).type('html').send(markup);
 const go = (res, address) => res.redirect(303, address);
 const guard = (work) => (req, res, next) => Promise.resolve().then(() => work(req, res, next)).catch(next);
-const reader = express.urlencoded({ extended: false, limit: '40kb', parameterLimit: 80 });
-/** Reads a form. One that was sent empty still counts as a form. */
-const small = (req, res, next) => reader(req, res, (err) => { req.body = req.body || {}; next(err); });
+const small = express.urlencoded({ extended: false, limit: '40kb', parameterLimit: 80 });
 const large = express.urlencoded({ extended: false, limit: '6mb', parameterLimit: 80 });
 
 function headers(req, res, next) {
@@ -39,16 +37,15 @@ const yes = (req, res, next, hello) => (wantsJson(req) ? res.json({ ok: true, ne
 function no(req, res, result, markup) {
   const status = result.status || 422;
   if (!wantsJson(req)) return page(res, markup(), status);
-  return res.status(status).json({ ok: false, again: result.again || 0, message: result.errors || result.field ? '' : result.message, errors: result.errors || (result.field ? { [result.field]: result.message } : {}), wait: result.wait || 0 });
+  return res.status(status).json({ ok: false, message: result.errors || result.field ? '' : result.message, errors: result.errors || (result.field ? { [result.field]: result.message } : {}), wait: result.wait || 0 });
 }
 function enter(res, cookie, result) {
   res.cookie(cookie.session, result.token, { ...cookieBase, ...(result.maxAge ? { maxAge: result.maxAge } : {}) });
   res.cookie(cookie.device, result.device, { ...cookieBase, maxAge: 390 * 24 * 3600 * 1000 });
 }
+/** A cookie for the minutes between two steps of signing in. */
+const hold = (res, name, value, maxAge) => (value ? res.cookie(name, value, { ...cookieBase, maxAge }) : res.clearCookie(name, cookieBase));
 const leave = (res, cookie) => res.clearCookie(cookie.session, cookieBase);
-/** Short-lived cookies: the ticket that goes with an emailed code, and the question Google must answer. */
-const lend = (res, name, value, minutes = 60) => res.cookie(name, value, { ...cookieBase, maxAge: minutes * 60000 });
-const takeBack = (res, name) => res.clearCookie(name, cookieBase);
 /** Where to go after signing in: only pages of the same section, never its own doors. */
 const inside = (root, doors) => (address) => (new RegExp(`^/${root}(/[a-z0-9/-]*)?$`).test(String(address || '')) && !new RegExp(`^/${root}/(${doors.join('|')})`).test(address) ? address : `/${root}`);
 
@@ -61,4 +58,4 @@ function failed(name) {
     return wantsJson(req) ? res.status(status).json({ ok: false, message: words }) : res.status(status).type('text/plain').send(words);
   };
 }
-module.exports = { names, cookies, page, go, guard, small, large, headers, sameSite, signed, wantsJson, yes, no, enter, leave, lend, takeBack, inside, failed };
+module.exports = { names, cookies, page, go, guard, small, large, headers, sameSite, signed, wantsJson, yes, no, enter, hold, leave, inside, failed };

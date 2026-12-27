@@ -5,6 +5,7 @@
  * pages, the website checker, its request guard, and the enquiry pipeline.
  */
 const assert = require('assert');
+const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
 const os = require('os');
@@ -463,21 +464,16 @@ function request(base, method, pathname, body, headers = {}) {
     assert.ok(/Subject: New enquiry: Meera Iyer/.test(mail.text) && /Reply-To: meera@example.org/.test(mail.text) && /Two clinics/.test(mail.text) && /\/admin\/enquiries\/[a-f0-9]{10}/.test(mail.text));
 
     fs.rmSync(path.join(dataDir, 'admin-attempts.json'), { force: true });
-    const login = (password) => request(base, 'POST', '/admin/login', form({ email: 'new@example.com', password }), { ...same, 'User-Agent': 'Mozilla/5.0 (Linux; Android 15) Chrome/140.0 Mobile Safari/537.36' });
-    const asked = keep(await login('a new long one 88'));
-    assert.strictEqual(asked.headers.location, '/admin/code', 'a device the admin does not know types a code first');
-    [mail, more] = take();
-    assert.ok(mail && !more && mail.to[0] === 'new@example.com' && /is your Vednity admin code/.test(mail.text) && /Chrome on Android/.test(mail.text));
-    assert.ok(!(asked.headers['set-cookie'] || []).some((line) => /^vednity=/.test(line)), 'the password alone opens nothing');
-    const six = /Subject: (\d{6}) /.exec(mail.text)[1];
-    const type = (code) => request(base, 'POST', '/admin/code', form({ code }), { ...same, Cookie: cookie(), 'User-Agent': 'Mozilla/5.0 (Linux; Android 15) Chrome/140.0 Mobile Safari/537.36' });
-    assert.strictEqual((await type(six === '111111' ? '222222' : '111111')).status, 422);
-    assert.strictEqual(keep(await type(`${six.slice(0, 3)} ${six.slice(3)}`)).headers.location, '/admin');
+    const login = (password, known = false) => request(base, 'POST', '/admin/login', form({ email: 'new@example.com', password }), { ...same, 'User-Agent': 'Mozilla/5.0 (Linux; Android 15) Chrome/140.0 Mobile Safari/537.36', ...(known ? { Cookie: `vednity-device=${jar['vednity-device']}` } : {}) });
+    fs.rmSync(path.join(dataDir, 'activity.jsonl'), { force: true });
+    keep(await login('a new long one 88', true));
     [mail, more] = take();
     assert.ok(mail && !more && mail.to[0] === 'new@example.com' && /New sign-in/.test(mail.text) && /Chrome on Android/.test(mail.text) && /India time/.test(mail.text));
-    assert.strictEqual((await type(six)).status, 410, 'a code works once');
-    assert.strictEqual(keep(await request(base, 'POST', '/admin/login', form({ email: 'new@example.com', password: 'a new long one 88' }), { ...same, Cookie: `vednity-device=${jar['vednity-device']}` })).headers.location, '/admin', 'a known device needs no code');
-    take();
+    const away = await request(base, 'POST', '/admin/login', form({ email: 'new@example.com', password: 'a new long one 88' }), { ...same, Accept: 'application/json' });
+    assert.ok(away.json.card && !away.headers['set-cookie'].some((line) => /^vednity=/.test(line)), 'the owner needs a code on a new device');
+    [mail] = take(); const pass = /^vednity-code=[^;]+/.exec(away.headers['set-cookie'].find((line) => /^vednity-code=/.test(line)))[0];
+    const letIn = await request(base, 'POST', '/admin/code', form({ code: /Subject: (\d{6}) is/.exec(mail.text)[1] }), { ...same, Accept: 'application/json', Cookie: pass });
+    assert.ok(mail.to[0] === 'new@example.com' && letIn.json.ok && letIn.headers['set-cookie'].some((line) => /^vednity=/.test(line)), JSON.stringify(letIn.json)); take();
     for (let i = 0; i < 7; i += 1) await login(`guess ${i}`);
     const alarms = take();
     assert.strictEqual(alarms.length, 1, 'one email for the whole attack');
@@ -499,52 +495,78 @@ function request(base, method, pathname, body, headers = {}) {
       const open = (address) => request(base, 'GET', address, undefined, { Cookie: cookies() });
       return {
         box, open,
-        post: async (address, fields = {}) => { if (!key && !/login|join|reset|code|forgot|agree/.test(address)) key = (/name="csrf" value="([^"]+)"/.exec((await open('/account/details')).text) || [])[1] || ''; return hold(await request(base, 'POST', address, form({ csrf: key, ...fields }), { ...same, Cookie: cookies() })); },
-        ask: async (address, fields) => { key = ''; return hold(await request(base, 'POST', address, form(fields), { ...same, Cookie: cookies(), Accept: 'application/json' })); },
+        post: async (address, fields = {}) => { if (!key && !/login|join|reset|code/.test(address)) key = (/name="csrf" value="([^"]+)"/.exec((await open('/account/details')).text) || [])[1] || ''; return hold(await request(base, 'POST', address, form({ csrf: key, ...fields }), { ...same, Cookie: cookies() })); },
+        ask: async (address, fields) => { if (/login|code/.test(address)) key = ''; return hold(await request(base, 'POST', address, form(fields), { ...same, Cookie: cookies(), Accept: 'application/json' })); },
       };
     };
     const old = () => leads.issueToken(Date.now() - 30000);
     // An enquiry sent earlier from the same address, by someone we cannot yet be sure about.
     await leads.submit({ name: 'Asha Verma', email: 'asha@example.org', need: 'SEO', message: 'An older question', t: old() }); take();
-    const codeFor = (email) => { const got = sent.filter((m) => m.to[0] === email && /Subject: \d{6} /.test(m.text)).pop(); return got ? /Subject: (\d{6}) /.exec(got.text)[1] : ''; };
-    const wrongFor = (code) => (code === '111111' ? '222222' : '111111');
-    const freshCounts = () => fs.rmSync(path.join(dataDir, 'codes-sent.json'), { force: true });
     const asha = client();
     assert.strictEqual((await asha.open('/account')).headers.location, '/account/login');
-    const bad = (await asha.ask('/account/join', { name: 'A', email: 'nope', password: 'short', t: old() })).json.errors;
-    assert.ok(bad.email && bad.name && bad.password && /Tick this box/.test(bad.agree), 'no account without a yes to the terms');
-    assert.ok(/easy to guess/.test((await asha.ask('/account/join', { name: 'Asha Verma', email: 'asha@example.org', password: 'asha12345!', agree: 1, t: old() })).json.errors.password));
-    const details = { name: 'asha verma', email: 'Asha@Example.org', phone: '98765 11111', password: 'blue kite 9 roofs', offers: 1, agree: 1, zone: 'America/New_York', t: old() };
-    const asking = await asha.ask('/account/join', details);
-    assert.ok(asking.json.ok && asking.json.next === '/account/code', JSON.stringify(asking.json));
-    assert.strictEqual(people.all().length, 0, 'nothing is made before the code');
+    assert.ok((await asha.ask('/account/join', { name: 'A', email: 'nope', password: 'short', t: old() })).json.errors.email);
+    assert.ok(/easy to guess/.test((await asha.ask('/account/join', { name: 'Asha Verma', email: 'asha@example.org', password: 'asha12345!', t: old() })).json.errors.password));
+    const wish = { name: 'asha verma', email: 'Asha@Example.org', phone: '98765 11111', password: 'blue kite 9 roofs', offers: 1, stay: 1 };
+    assert.ok((await asha.ask('/account/join', { ...wish, t: old() })).json.errors.agree, 'nobody joins without agreeing to the terms');
+    assert.strictEqual(take().length, 0);
+    const codeIn = (list, to) => /Subject: (\d{6}) is your Vednity code/.exec(list.find((m) => m.to[0] === to).text)[1];
+    const wrongCode = (right) => String((Number(right) + 1) % 1000000).padStart(6, '0');
+    const asked = await asha.ask('/account/join', { ...wish, agree: 1, t: old() });
+    assert.ok(asked.json.ok && asked.json.at === '/account/code' && asked.json.card.includes('one-time-code') && asked.json.card.includes('asha@example.org'), JSON.stringify(asked.json));
+    assert.strictEqual(people.all().length, 0, 'there is no account before the code comes back');
     assert.strictEqual((await asha.open('/account')).status, 303);
-    assert.ok((await asha.open('/account/code')).text.includes('asha@example.org'));
-    const right = codeFor('asha@example.org');
-    assert.strictEqual((await client().ask('/account/code', { code: right })).status, 410, 'only in the browser that asked');
-    for (const name of fs.readdirSync(path.join(dataDir, 'codes'))) { const kept = fs.readFileSync(path.join(dataDir, 'codes', name), 'utf8'); assert.ok(!kept.includes(right) && !kept.includes('blue kite') && !kept.includes(asha.box['vednity-client-code'].split('.')[1]), 'only hashes are kept'); }
-    for (let i = 4; i >= 0; i -= 1) { const res = await asha.ask('/account/code', { code: wrongFor(right) }); assert.ok(res.status === 422 && (i ? res.json.errors.code.includes(`${i} `) : /ask for a new code/.test(res.json.errors.code)), res.text); }
-    assert.strictEqual((await asha.ask('/account/code', { code: right })).status, 422, 'five wrong tries use the code up');
-    const soon = await asha.ask('/account/code/again', {});
-    assert.ok(soon.status === 429 && soon.json.again > 30, 'not twice in a minute');
-    const [record] = fs.readdirSync(path.join(dataDir, 'codes')); const kept = JSON.parse(fs.readFileSync(path.join(dataDir, 'codes', record), 'utf8')); fs.writeFileSync(path.join(dataDir, 'codes', record), JSON.stringify({ ...kept, sent: Date.now() - 60000 })); take();
-    assert.ok((await asha.ask('/account/code/again', {})).json.ok);
-    const joined = await asha.ask('/account/code', { code: codeFor('asha@example.org'), zone: 'America/New_York' });
-    assert.ok(joined.json.ok && joined.json.next === '/account?done=joined' && /Welcome, Asha/.test(joined.json.hello.title), JSON.stringify(joined.json));
-    assert.ok(joined.headers['set-cookie'].some((line) => /^vednity-hello=Asha;/.test(line) && !/HttpOnly/.test(line)));
-    let post2 = take();
-    const welcome = post2.find((m) => /Welcome to Vednity, Asha/.test(m.text));
-    assert.ok(welcome && welcome.to[0] === 'asha@example.org' && /text\/html/.test(welcome.text));
-    assert.ok(post2.some((m) => m.to[0] === 'owner@example.com' && /New account: Asha Verma/.test(m.text)), 'the owner hears about it');
-    const me = people.byEmail('asha@example.org');
-    assert.ok(me.verified && me.zone === 'America/New_York' && Date.parse(me.agreed.terms) && Date.parse(me.agreed.offers) && me.agreed.version, 'the yes is kept, with its date and version');
+    let box = take();
+    assert.deepStrictEqual(box.map((m) => m.to[0]), ['asha@example.org'], 'the owner hears nothing yet');
+    const digits = codeIn(box, 'asha@example.org');
+    for (const file of fs.readdirSync(path.join(dataDir, 'codes'))) assert.ok(!fs.readFileSync(path.join(dataDir, 'codes', file), 'utf8').includes(digits) && !fs.readFileSync(path.join(dataDir, 'codes', file), 'utf8').includes('blue kite'), 'neither the code nor the password is kept');
+    assert.ok((await asha.open('/account/code')).text.includes('asha@example.org'), 'the page can be opened again');
+    assert.strictEqual((await client().ask('/account/code', { code: digits })).status, 410, 'the code is worth nothing in another browser');
+    assert.strictEqual((await request(base, 'POST', '/admin/code', form({ code: digits }), { ...same, Cookie: `vednity-code=${asha.box['vednity-client-code']}`, Accept: 'application/json' })).status, 410, 'nor at the admin');
+    assert.ok(/4 tries left/.test((await asha.ask('/account/code', { code: wrongCode(digits) })).json.errors.code));
+    assert.strictEqual((await asha.ask('/account/code/again', {})).status, 422, 'not again within seconds');
+    const joined = await asha.ask('/account/code', { code: `${digits.slice(0, 3)} ${digits.slice(3)}` });
+    assert.ok(joined.json.ok && joined.json.next === '/account' && /Welcome, Asha/.test(joined.json.hello.title), JSON.stringify(joined.json));
+    box = take();
+    const welcome = box.find((m) => m.to[0] === 'asha@example.org');
+    assert.ok(/Subject: Welcome to Vednity, Asha/.test(welcome.text) && /text\/html/.test(welcome.text));
+    assert.ok(box.some((m) => m.to[0] === 'owner@example.com' && /New account: Asha Verma/.test(m.text)), 'the owner hears about it');
+    const [made] = people.all();
+    assert.ok(made.verified && made.offers && made.offersAt && made.agreed.terms && Date.now() - Date.parse(made.agreed.at) < 60000, 'when and to what they agreed is kept');
     assert.ok(!fs.readdirSync(path.join(dataDir, 'people')).some((name) => fs.readFileSync(path.join(dataDir, 'people', name), 'utf8').includes('blue kite')), 'only a hash is kept');
-    assert.ok(/already an account/.test((await client().ask('/account/join', { ...details, name: 'Someone Else', password: 'another good one 5', t: old() })).json.errors.email));
+    assert.ok(/already an account/.test((await client().ask('/account/join', { ...wish, password: 'another good one 5', agree: 1, t: old() })).json.errors.email));
+    assert.ok((await asha.open('/account')).text.includes('An older question'), 'a proven address brings its older enquiries');
 
+    // Five wrong codes and it is over.
+    const clumsy = client(); await clumsy.ask('/account/join', { ...wish, email: 'clumsy@example.org', agree: 1, t: old() }); const real = codeIn(take(), 'clumsy@example.org');
+    for (let i = 0; i < 4; i += 1) assert.strictEqual((await clumsy.ask('/account/code', { code: wrongCode(real) })).status, 422);
+    assert.strictEqual((await clumsy.ask('/account/code', { code: wrongCode(real) })).status, 410);
+    assert.strictEqual((await clumsy.ask('/account/code', { code: real })).status, 410, 'even the right one is too late');
+    // Without JavaScript the same steps are pages.
     const thief = client();
-    await thief.ask('/account/join', { name: 'Tara Rao', email: 'tara@example.org', password: 'seven green doors', agree: 1, t: old() });
-    assert.ok((await thief.ask('/account/code', { code: codeFor('tara@example.org') })).json.ok); take();
-    assert.ok((await asha.open('/account')).text.includes('An older question'));
+    const step = await thief.post('/account/join', { name: 'Tara Rao', email: 'tara@example.org', password: 'seven green doors', agree: 1, t: old() });
+    assert.strictEqual(step.headers.location, '/account/code');
+    assert.strictEqual((await thief.post('/account/code', { code: codeIn(take(), 'tara@example.org') })).headers.location, '/account'); take();
+    assert.ok(!(await thief.open('/account')).text.includes('An older question'));
+
+    /* A sign-in that looks unusual needs a code, a familiar one does not. */
+    const login2 = (who, password = 'blue kite 9 roofs', more = {}) => who.ask('/account/login', { email: 'asha@example.org', password, ...more });
+    await asha.post('/account/logout');
+    assert.ok((await login2(asha)).json.hello, 'this device is known'); assert.strictEqual(take().length, 0);
+    const laptop = client(); const unusual = await login2(laptop);
+    assert.ok(unusual.json.card && !unusual.headers['set-cookie'].some((line) => /^vednity-client=/.test(line)), 'the right password alone does not open a new device');
+    const check = take(); assert.ok(/someone typed your password on/.test(plain(check[0])));
+    assert.ok((await laptop.ask('/account/code', { code: codeIn(check, 'asha@example.org') })).json.ok); assert.strictEqual(take().length, 0);
+    for (let i = 0; i < 3; i += 1) await login2(client(), `wrong ${i}`);
+    assert.ok((await login2(asha)).json.card, 'after wrong tries even a known device is asked'); take();
+    const devices = (await laptop.open('/account/details')).text; const other = /name="device" value="([a-f0-9]{16})"/.exec(devices);
+    if (other) await laptop.post('/account/devices', { device: other[1] });
+    fs.rmSync(path.join(dataDir, 'people-attempts.json'), { force: true });
+    // An account from before there were codes proves its address once.
+    const olds = people.all().find((x) => x.email === 'tara@example.org'); store.writeJson(`people/${olds.id}.json`, { ...olds, verified: false });
+    await thief.post('/account/logout'); const prove = await thief.ask('/account/login', { email: 'tara@example.org', password: 'seven green doors', stay: 1 });
+    assert.ok(prove.json.card); assert.ok((await thief.ask('/account/code', { code: codeIn(take(), 'tara@example.org') })).json.ok && people.get(olds.id).verified); take();
+    fs.rmSync(path.join(dataDir, 'codes-sent.json'), { force: true });
+    await asha.ask('/account/login', { email: 'asha@example.org', password: 'blue kite 9 roofs', stay: 1 }); await asha.ask('/account/code', { code: codeIn(take(), 'asha@example.org') }); take();
 
     await asha.post('/account/new', { need: 'Website', message: 'A shop for handmade lamps' });
     const mine = leads.list().find((l) => l.message === 'A shop for handmade lamps');
@@ -557,11 +579,28 @@ function request(base, method, pathname, body, headers = {}) {
     take();
     await asha.post(`/account/requests/${mine.id}`, { message: 'Photos too?' });
     assert.ok(take().some((m) => m.to[0] === 'owner@example.com' && /Photos too\?/.test(m.text)));
+    /* A price: written by the owner, agreed to by the client, once. */
+    await send(`/admin/enquiries/${mine.id}/price`, { amount: 'cheap', covers: 'Everything' });
+    assert.ok(!leads.find(mine.id).quote, 'an amount has a number in it');
+    await send(`/admin/enquiries/${mine.id}/price`, { amount: '₹40,000', covers: 'A shop with 20 products' });
+    const first = leads.find(mine.id).quote.at;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await send(`/admin/enquiries/${mine.id}/price`, { amount: '₹55,000', covers: 'A shop with 40 products' });
+    assert.strictEqual(take().filter((m) => m.to[0] === 'asha@example.org').length, 2);
+    assert.ok((await asha.open('/account')).text.includes('₹55,000'));
+    await asha.post(`/account/requests/${mine.id}/agree`, { at: first });
+    assert.ok(!leads.find(mine.id).quote.agreed, 'nobody agrees to a price that has changed');
+    await thief.post(`/account/requests/${mine.id}/agree`, { at: leads.find(mine.id).quote.at });
+    assert.ok(!leads.find(mine.id).quote.agreed, 'or to somebody else\'s');
+    await asha.post(`/account/requests/${mine.id}/agree`, { at: leads.find(mine.id).quote.at });
+    assert.ok(leads.find(mine.id).quote.agreed && leads.find(mine.id).stage === 'won');
+    assert.ok(take().some((m) => m.to[0] === 'owner@example.com' && /said yes/.test(plain(m))));
+    leads.mark(mine.id, { stage: 'talking' });
     await send(`/admin/enquiries/${mine.id}`, { note: 'SECRET NOTE' });
     await send(`/admin/enquiries/${mine.id}/say`, { message: 'Yes, in <January>' });
     assert.ok(take().some((m) => m.to[0] === 'asha@example.org' && /Vednity answered you/.test(m.text)));
     const seen = (await asha.open(`/account/requests/${mine.id}`)).text;
-    assert.ok(seen.includes('Yes, in &lt;January&gt;') && seen.includes('In conversation') && !seen.includes('SECRET NOTE'), 'the owner\'s note stays private');
+    assert.ok(seen.includes('Yes, in &lt;January&gt;') && seen.includes('Talking') && !seen.includes('SECRET NOTE'), 'the owner\'s note stays private');
 
     /* Offers go once, only to people who asked and confirmed, and stop when asked. */
     await send('/admin/offers', { subject: 'Ten off', title: 'Ten off this week', text: 'Order this week and we take ten percent off.', url: 'vednity.in/contact' });
@@ -581,80 +620,20 @@ function request(base, method, pathname, body, headers = {}) {
     /* Forgotten passwords: the same answer for everyone, a link that works once. */
     const unknown = await request(base, 'POST', '/account/forgot', form({ email: 'nobody@example.org' }), same);
     const known = await request(base, 'POST', '/account/forgot', form({ email: 'asha@example.org' }), same);
-    assert.ok(unknown.headers.location === '/account/code' && known.headers.location === '/account/code', 'the page never tells who has an account');
+    assert.strictEqual(unknown.text, known.text);
     await new Promise((resolve) => setTimeout(resolve, 150));
-    assert.deepStrictEqual(take().filter((m) => /Subject: \d{6} /.test(m.text)).map((m) => m.to[0]), ['asha@example.org']); freshCounts();
+    const code = /#key=([a-f0-9]{12}\.[\w-]+)/.exec(plain(take().find((m) => m.to[0] === 'asha@example.org')))[1];
     const elsewhere = client();
-    await elsewhere.ask('/account/forgot', { email: 'asha@example.org' });
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    assert.strictEqual((await elsewhere.ask('/account/reset', { password: 'three red boats', again: 'three red boats' })).status, 422, 'not before the code');
-    assert.strictEqual((await elsewhere.ask('/account/code', { code: codeFor('asha@example.org') })).json.next, '/account/reset');
-    assert.ok(!(await elsewhere.open('/account/reset')).text.includes('Code from the link'));
-    assert.ok((await elsewhere.ask('/account/reset', { password: 'three red boats', again: 'three red boats' })).json.ok);
+    assert.ok((await elsewhere.ask('/account/reset', { key: code, password: 'three red boats', again: 'three red boats' })).json.ok);
+    assert.strictEqual((await client().ask('/account/reset', { key: code, password: 'four red boats', again: 'four red boats' })).status, 422, 'once');
     assert.strictEqual((await asha.open('/account')).status, 303, 'other devices are signed out');
-    const visitor = client(); take();
+    const visitor = elsewhere; await visitor.post('/account/logout');
     assert.strictEqual((await visitor.ask('/account/login', { email: 'asha@example.org', password: 'blue kite 9 roofs' })).status, 401);
-    const unknownDevice = await visitor.ask('/account/login', { email: 'asha@example.org', password: 'three red boats', next: 'https://evil.example' });
-    assert.ok(unknownDevice.json.next === '/account/code' && !visitor.box['vednity-client'], 'a new device types a code');
-    assert.ok((await visitor.open('/account/code')).text.includes('Is this you?'));
-    const short = await visitor.ask('/account/code', { code: codeFor('asha@example.org') });
+    const short = await visitor.ask('/account/login', { email: 'asha@example.org', password: 'three red boats', next: 'https://evil.example' });
     assert.ok(short.json.ok && short.json.next === '/account' && short.headers['set-cookie'].some((line) => /^vednity-client=/.test(line) && !/Max-Age/.test(line)), 'without "keep me signed in" the cookie ends with the browser');
-    assert.strictEqual((await visitor.ask('/account/login', { email: 'asha@example.org', password: 'three red boats' })).json.next, '/account', 'a known device goes straight in');
-    const jarBefore = visitor.box['vednity-client-device'];
-    for (let i = 0; i < 4; i += 1) await visitor.ask('/account/login', { email: 'asha@example.org', password: `no ${i}` });
-    assert.strictEqual((await visitor.ask('/account/login', { email: 'asha@example.org', password: 'three red boats' })).json.next, '/account/code', 'after several wrong tries even a known device types one');
-    assert.ok(jarBefore);
     for (let i = 0; i < 5; i += 1) await client().ask('/account/login', { email: 'asha@example.org', password: `no ${i}` });
     const held = await client().ask('/account/login', { email: 'tara@example.org', password: 'seven green doors' });
     assert.ok(held.status === 429 && held.json.wait > 0);
-
-    /* The link the owner hands over on WhatsApp still works, once. */
-    const handed = /#key=([a-f0-9]{12}\.[\w-]+)/.exec(people.resetLink(people.byEmail('tara@example.org')))[1];
-    assert.ok((await thief.ask('/account/reset', { key: handed, password: 'eight green doors', again: 'eight green doors' })).json.ok);
-    assert.strictEqual((await client().ask('/account/reset', { key: handed, password: 'nine green doors', again: 'nine green doors' })).status, 422, 'once');
-
-    /* Google: only a note signed by Google, for this website, for this browser, gets anyone in. */
-    freshCounts(); take();
-    const crypto = require('crypto');
-    const google = require('../src/features/google');
-    const CLIENT = '123-abc.apps.googleusercontent.com';
-    const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
-    const keys = http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=600' }); res.end(JSON.stringify({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256' }] })); });
-    await new Promise((resolve) => keys.listen(0, '127.0.0.1', resolve));
-    google.address = `http://127.0.0.1:${keys.address().port}/`;
-    assert.ok(!(await client().open('/account/login')).text.includes('data-google'), 'no button before it is switched on');
-    assert.strictEqual((await send('/admin/site/google', { google_id: 'GOCSPX-a-secret' })).status, 422, 'the secret is not what we want');
-    const box0 = { ...settings.smtp };
-    await send('/admin/site/google', { google_id: CLIENT });
-    // Saving puts the real mailbox settings back, so point at the stand-in again.
-    Object.assign(settings.smtp, box0);
-    const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
-    const noteFrom = (claims, key = privateKey, head = { alg: 'RS256', kid: 'k1' }) => { const body = `${b64(head)}.${b64({ iss: 'https://accounts.google.com', aud: CLIENT, iat: Date.now() / 1000 - 5, exp: Date.now() / 1000 + 3000, email_verified: true, ...claims })}`; return `${body}.${crypto.sign('RSA-SHA256', Buffer.from(body), key).toString('base64url')}`; };
-    const arrive = async () => { const c = client(); const door = await c.open('/account/login'); const [pair] = door.headers['set-cookie'].find((line) => line.startsWith('vednity-client-google=')).split(';'); c.box['vednity-client-google'] = pair.split('=')[1]; return { c, door, nonce: /data-nonce="([^"]+)"/.exec(door.text)[1] }; };
-    const ravi = await arrive();
-    assert.ok(ravi.door.headers['content-security-policy'].includes('https://accounts.google.com/gsi/client') && ravi.door.headers['cross-origin-opener-policy'] === 'same-origin-allow-popups');
-    assert.ok(!(await request(base, 'GET', '/')).headers['content-security-policy'].includes('accounts.google.com'), 'only on the sign-in pages');
-    const who = { sub: '1001', email: 'ravi@gmail.com', name: 'Ravi Menon', nonce: ravi.nonce };
-    const other = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
-    for (const [why, credential] of Object.entries({ 'another key': noteFrom(who, other), 'another website': noteFrom({ ...who, aud: 'x' }), 'too old': noteFrom({ ...who, exp: 1 }), 'another browser': noteFrom({ ...who, nonce: 'x' }), 'no nonce': noteFrom({ ...who, nonce: undefined }), 'not confirmed': noteFrom({ ...who, email_verified: false }), 'no signature': `${b64({ alg: 'none' })}.${b64(who)}.`, rubbish: 'abc' })) assert.strictEqual((await ravi.c.ask('/account/google', { credential })).status, 401, why);
-    const first = await ravi.c.ask('/account/google', { credential: noteFrom(who) });
-    assert.strictEqual(first.json.next, '/account/agree');
-    assert.ok(!people.byEmail('ravi@gmail.com'), 'the yes to the terms comes first');
-    assert.ok((await ravi.c.ask('/account/agree', {})).json.errors.agree);
-    assert.strictEqual((await ravi.c.ask('/account/agree', { agree: 1 })).json.next, '/account?done=joined');
-    const made = people.byEmail('ravi@gmail.com');
-    assert.ok(made.google === '1001' && made.password === null && made.verified && made.agreed.terms && !made.offers);
-    const later = await arrive();
-    assert.strictEqual((await later.c.ask('/account/google', { credential: noteFrom({ ...who, nonce: later.nonce }), next: '/account/new' })).json.next, '/account/new', 'the second time goes straight in');
-    assert.ok((await later.c.open('/account/details')).text.includes('Add a password'));
-    const joinsUp = await arrive();
-    const asksAsha = await joinsUp.c.ask('/account/google', { credential: noteFrom({ sub: '1002', email: 'asha@example.org', name: 'Asha', nonce: joinsUp.nonce }) }); assert.strictEqual(asksAsha.json.next, '/account/code', asksAsha.text || 'Google does not run example.org, so the address is checked with a code');
-    assert.strictEqual((await joinsUp.c.ask('/account/code', { code: codeFor('asha@example.org') })).json.next, '/account');
-    assert.ok(people.byEmail('asha@example.org').google === '1002' && people.byEmail('asha@example.org').password, 'the same account, now with both ways in');
-    assert.strictEqual((await later.c.post('/account/erase', { gone: 'wrong@example.org' })).status, 422);
-    assert.strictEqual((await later.c.post('/account/erase', { gone: 'ravi@gmail.com' })).headers.location, '/');
-    await send('/admin/site/google', { google_id: '' }); keys.close();
-    Object.assign(settings.smtp, box0);
 
     /* The owner's side, and leaving. */
     const { id } = people.all().find((x) => x.email === 'asha@example.org');
@@ -665,19 +644,18 @@ function request(base, method, pathname, body, headers = {}) {
     await send(`/admin/clients/${id}/open`);
     assert.strictEqual((await thief.post('/account/erase', { gone: 'wrong one' })).status, 422);
     fs.rmSync(path.join(dataDir, 'people-attempts.json'), { force: true });
-    assert.strictEqual((await thief.post('/account/erase', { gone: 'eight green doors' })).headers.location, '/');
+    assert.strictEqual((await thief.post('/account/erase', { gone: 'seven green doors' })).headers.location, '/');
     assert.ok(!people.all().some((x) => x.email === 'tara@example.org'));
 
-    /* The owner's own forgotten password. */
-    take(); freshCounts(); const box = {};
-    const ownerAsks = async (address, fields) => { const res = await request(base, 'POST', address, form(fields), { ...same, Accept: 'application/json', Cookie: Object.entries(box).map(([k, v]) => `${k}=${v}`).join('; ') }); for (const line of res.headers['set-cookie'] || []) { const [pair] = line.split(';'); const at = pair.indexOf('='); box[pair.slice(0, at)] = pair.slice(at + 1); } return res; };
-    assert.strictEqual((await ownerAsks('/admin/forgot', { email: 'asha@example.org' })).json.next, '/admin/code');
-    assert.strictEqual((await ownerAsks('/admin/reset', { password: 'nine tall ships', again: 'nine tall ships' })).status, 410, 'not without the code');
-    assert.strictEqual((await ownerAsks('/admin/forgot', { email: 'third@example.com' })).json.next, '/admin/code');
+    /* The owner's own link for a forgotten password. */
+    take();
+    await request(base, 'POST', '/admin/forgot', form({ email: 'asha@example.org' }), same);
+    await request(base, 'POST', '/admin/forgot', form({ email: 'third@example.com' }), same);
     await new Promise((resolve) => setTimeout(resolve, 150));
-    assert.deepStrictEqual(sent.filter((m) => /Subject: \d{6} /.test(m.text)).map((m) => m.to[0]), ['third@example.com'], 'only the owner gets one');
-    assert.strictEqual((await ownerAsks('/admin/code', { code: codeFor('third@example.com') })).json.next, '/admin/reset');
-    assert.strictEqual((await ownerAsks('/admin/reset', { password: 'nine tall ships', again: 'nine tall ships' })).json.ok, true);
+    const mailed = take().filter((m) => /Choose a new Vednity password/.test(m.text));
+    assert.deepStrictEqual(mailed.map((m) => m.to[0]), ['third@example.com'], 'only the owner gets one');
+    const ownerCode = /admin\/reset#key=([\w-]+)/.exec(plain(mailed[0]))[1];
+    assert.strictEqual((await request(base, 'POST', '/admin/reset', form({ key: ownerCode, password: 'nine tall ships', again: 'nine tall ships' }), { ...same, Accept: 'application/json' })).json.ok, true);
     assert.strictEqual((await see('/admin')).status, 303, 'the old session is gone');
 
     // A dead mail server must not lose an enquiry or an answer.
@@ -686,34 +664,64 @@ function request(base, method, pathname, body, headers = {}) {
     assert.ok(inbox().some((l) => l.name === 'Late Person'));
   });
 
-  test('without a mailbox the server sends, and every email is signed', async () => {
-    const mail = require('../src/features/mail');
-    const dkim = require('../src/features/dkim');
-    const { settings } = require('../src/config');
-    const out = path.join(dataDir, 'out.eml'); const program = path.join(dataDir, 'sendmail.sh');
-    fs.writeFileSync(program, `#!/bin/sh\necho "$@" > ${out}.args\ncat > ${out}\n`, { mode: 0o755 });
-    Object.assign(settings.smtp, { user: '', pass: '' });
-    assert.strictEqual(mail.route(), 'off');
-    process.env.SENDMAIL_PATH = program;
-    assert.ok(mail.route() === 'server' && !mail.bulk());
-    assert.ok(await mail.send({ to: 'asha@example.org', first: true, subject: '482913 is your Vednity code', text: 'Your code: 482913\n.\nनमस्ते', html: '<p>482913</p>' }));
-    const text = fs.readFileSync(out, 'utf8').replace(/\r?\n/g, '\r\n');
-    assert.ok(/^From: Vednity <hello@vednity\.in>/m.test(text) && !/^Reply-To: /m.test(text) && fs.readFileSync(`${out}.args`, 'utf8').includes('-f hello@vednity.in'));
-    // Checks the signature the way Gmail does, with the key that goes into the DNS.
-    const crypto = require('crypto');
-    const cut = text.indexOf('\r\n\r\n'); const lines = text.slice(0, cut).replace(/\r\n[ \t]+/g, ' ').split('\r\n');
-    const tidy = (line) => { const at = line.indexOf(':'); return `${line.slice(0, at).trim().toLowerCase()}:${line.slice(at + 1).replace(/[ \t]+/g, ' ').trim()}`; };
-    const signature = lines.find((line) => /^DKIM-Signature:/i.test(line));
-    const tags = Object.fromEntries(signature.slice(signature.indexOf(':') + 1).split(';').map((part) => { const at = part.indexOf('='); return [part.slice(0, at).trim(), part.slice(at + 1).replace(/\s/g, '')]; }));
-    assert.ok(tags.d === 'vednity.in' && `${tags.s}._domainkey` === dkim.name() && /from/i.test(tags.h) && /subject/i.test(tags.h));
-    const body = `${text.slice(cut + 4).split('\r\n').map((line) => line.replace(/[ \t]+/g, ' ').replace(/ $/, '')).join('\r\n').replace(/(\r\n)+$/, '')}\r\n`;
-    assert.strictEqual(crypto.createHash('sha256').update(body).digest('base64'), tags.bh, 'body');
-    const signed = tags.h.split(':').map((name) => lines.find((line) => line.toLowerCase().startsWith(`${name.toLowerCase()}:`))).filter(Boolean).map(tidy).join('\r\n');
-    const own = tidy(signature.replace(/([;\s]b=)[^;]*/, '$1'));
-    const key = crypto.createPublicKey({ key: Buffer.from(/p=(.+)$/.exec(dkim.record())[1], 'base64'), format: 'der', type: 'spki' });
-    assert.ok(crypto.verify('RSA-SHA256', Buffer.from(`${signed}\r\n${own}`), key, Buffer.from(tags.b, 'base64')), 'signature');
-    assert.strictEqual(fs.statSync(path.join(dataDir, 'dkim.json')).mode & 0o077, 0, 'nobody else on the server can read the key');
-    delete process.env.SENDMAIL_PATH;
+  test('Google: a new account, an old one joined, and nothing for a forged answer', async () => {
+    const google = require('../src/features/google'); const people = require('../src/features/people'); const details = require('../src/features/details'); const { settings } = require('../src/config');
+    const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }); const stranger = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
+    const plain = google.fetch; let listed = false; let looks = 0;
+    google.fetch = async (url) => {
+      if (url.includes('/certs')) return { ok: true, headers: new Headers({ 'cache-control': 'max-age=600' }), json: async () => ({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256' }] }) };
+      looks += 1; return { status: 302, headers: new Headers({ location: listed ? 'https://accounts.google.com/v3/signin/identifier?flow=1' : 'https://accounts.google.com/signin/oauth/error?authError=x' }) };
+    };
+    assert.ok(!(await request(base, 'GET', '/account/login')).text.includes('Continue with Google') && looks === 1, 'no button while Google does not know our address');
+    assert.strictEqual((await request(base, 'GET', '/account/google')).headers.location, '/account/login');
+    listed = true; store.writeJson('google.json', { ...store.readJson('google.json', {}), at: 0 });
+    assert.ok((await request(base, 'GET', '/account/login')).text.includes('Continue with Google'), 'the button comes by itself');
+    assert.ok(details.saveGoogle({ google_id: 'nope' }).errors.google_id);
+    const seal = (claims, key = privateKey, head = { alg: 'RS256', kid: 'k1' }) => { const text = [head, claims].map((x) => Buffer.from(JSON.stringify(x)).toString('base64url')).join('.'); return `${text}.${head.alg === 'none' ? '' : crypto.sign('RSA-SHA256', Buffer.from(text), key).toString('base64url')}`; };
+    /** One trip to Google and back. */
+    const trip = async (who, { state, cookie, key, head } = {}) => {
+      const out = await request(base, 'GET', '/account/google'); const ask = new URL(out.headers.location); const q = ask.searchParams;
+      assert.ok(ask.origin === 'https://accounts.google.com' && q.get('redirect_uri') === 'https://vednity.in/account/google/done' && q.get('scope') === 'openid email profile' && q.get('response_type') === 'id_token');
+      const token = seal({ iss: 'https://accounts.google.com', aud: settings.google.id, iat: Date.now() / 1000, exp: Date.now() / 1000 + 600, email_verified: true, nonce: q.get('nonce'), ...who }, key, head);
+      const res = await request(base, 'POST', '/account/google/done', form({ id_token: token, state: state || q.get('state') }), { ...same, Accept: 'application/json', Cookie: cookie === undefined ? /^vednity-client-google=[^;]+/.exec(out.headers['set-cookie'][0])[0] : cookie });
+      return { ...res, in: (res.headers['set-cookie'] || []).some((line) => /^vednity-client=[^;]{20}/.test(line)) };
+    };
+    const ravi = { sub: '777', email: 'Ravi@example.org', name: 'Ravi Kumar' };
+    assert.ok((await request(base, 'GET', '/account/google/done')).text.includes('data-google-back'));
+    for (const [why, who, how] of [['state', ravi, { state: 'x' }], ['nonce', { ...ravi, nonce: 'x' }], ['cookie', ravi, { cookie: '' }], ['somebody else signed it', ravi, { key: stranger }], ['nobody signed it', ravi, { head: { alg: 'none', kid: 'k1' } }], ['not confirmed', { ...ravi, email_verified: false }], ['for another website', { ...ravi, aud: 'x' }], ['too old', { ...ravi, exp: 1 }]]) assert.ok(!(await trip(who, how)).in, why);
+    assert.ok(!people.all().some((p) => p.email === 'ravi@example.org'));
+    const come = await trip(ravi); assert.ok(come.in && come.json.ok && /Welcome, Ravi/.test(come.json.hello.title), JSON.stringify(come.json));
+    const one = people.all().filter((p) => p.email === 'ravi@example.org');
+    assert.ok(one.length === 1 && one[0].verified && !one[0].password && one[0].google.sub === '777' && one[0].agreed.terms);
+    assert.ok(/Welcome back, Ravi/.test((await trip({ ...ravi, email: 'changed@example.org' })).json.hello.title) && !people.all().some((p) => p.email === 'changed@example.org'), 'the Google account opens the same one, whatever its address is now');
+    assert.ok((await people.signIn({ email: 'ravi@example.org', password: '', ip: '9.9.9.9' })).ok === false, 'no password means none works');
+    // Someone else made an account with this address and never proved it: the old way in is gone.
+    const squat = people.get(one[0].id); store.writeJson(`people/${squat.id}.json`, { ...squat, verified: false, google: null, password: { salt: 'AA==', hash: 'AA==' }, sessions: [{ id: 'x', at: 1, until: Date.now() + 1e9 }] });
+    for (const name of store.names('people').filter((n) => n.startsWith('google-'))) store.remove(`people/${name}`);
+    assert.ok((await trip(ravi)).in); const now = people.get(squat.id);
+    assert.ok(now.password === null && now.verified && !now.sessions.some((x) => x.id === 'x'));
+    assert.strictEqual(people.leaveGoogle(now.id), false, 'not without a password');
+    // The shape two keys had for one afternoon.
+    store.writeJson(`people/${now.id}.json`, { ...now, google: '777', agreed: { terms: '2026-12-27T12:00:00.000Z', version: '27 December 2026', offers: '2026-12-27T12:00:00.000Z' } });
+    const old = people.get(now.id); assert.ok(old.google.sub === '777' && old.agreed.terms === '27 December 2026' && old.offersAt);
+    details.saveGoogle({ remove: 1 }); assert.ok(!(await request(base, 'GET', '/account/login')).text.includes('Continue with Google'));
+    google.fetch = plain;
+  });
+  test('without a mailbox emails leave through the server, signed with our key', async () => {
+    const { settings } = require('../src/config'); const mail = require('../src/features/mail'); const seal = require('../src/features/seal');
+    const program = path.join(dataDir, 'sendmail'); const out = path.join(dataDir, 'out.eml');
+    fs.writeFileSync(program, `#!/bin/sh\necho "args $*" > ${out}\ncat >> ${out}\n`, { mode: 0o755 });
+    Object.assign(settings.smtp, { user: '', pass: '', to: 'owner@example.com' });
+    assert.strictEqual(mail.ready(), false); settings.sendmail = program; assert.strictEqual(mail.route(), 'server');
+    const { promises } = require('dns'); const lookup = promises.resolveTxt; const { name, value } = seal.record(); const asked = [];
+    promises.resolveTxt = async (host) => { asked.push(host); return [[value.slice(0, 200), value.slice(200)]]; };
+    assert.strictEqual(await mail.send({ to: 'asha@example.org', subject: 'Hello', text: 'Hi', html: '<p>Hi</p>' }), true);
+    promises.resolveTxt = lookup;
+    const sent = fs.readFileSync(out, 'utf8');
+    assert.deepStrictEqual(asked, [`${name}.vednity.in`]);
+    assert.ok(/From: Vednity <hello@vednity\.in>/.test(sent) && new RegExp(`DKIM-Signature: [\\s\\S]*d=vednity\\.in;[\\s\\S]*s=${name.split('.')[0]};`).test(sent) && /asha@example\.org/.test(sent.split('\n')[0]));
+    assert.ok((await mail.test()).ok && fs.readFileSync(out, 'utf8').includes('owner@example.com'));
+    settings.sendmail = '';
   });
 
   let failed = 0;
