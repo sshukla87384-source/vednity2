@@ -1,2 +1,2 @@
 This branch holds the packaged build that Hostinger installs.
-The source lives on the site-v3 branch. Built from commit 98ee806.
+The source lives on the site-v3 branch. Built from commit 5dfb6ff.
